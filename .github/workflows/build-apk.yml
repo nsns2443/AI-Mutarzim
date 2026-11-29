@@ -65,8 +65,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 5
-                  versionName = "5.0"
+                  versionCode = 6
+                  versionName = "6.0"
               }
 
               buildTypes {
@@ -96,7 +96,7 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
               <string name="app_name">AI-Mutarzim</string>
-              <string name="accessibility_service_description">Enables AI-Mutarzim floating lens to read and translate on-screen text and photos with human-like AI precision.</string>
+              <string name="accessibility_service_description">Enables AI-Mutarzim floating lens to read and translate on-screen text and photos sentence by sentence.</string>
           </resources>
           EOF
 
@@ -253,7 +253,7 @@ jobs:
                       android:layout_height="wrap_content"
                       android:layout_marginTop="4dp"
                       android:layout_marginBottom="20dp"
-                      android:text="Literary AI Screen &amp; Photo Translator"
+                      android:text="AI Study &amp; Literary Screen Translator"
                       android:textColor="#94A3B8"
                       android:textSize="14sp" />
 
@@ -310,7 +310,7 @@ jobs:
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
                       android:layout_marginTop="18dp"
-                      android:text="Translation Quality Mode"
+                      android:text="Translation Mode"
                       android:textColor="#E2E8F0"
                       android:textSize="14sp"
                       android:textStyle="bold" />
@@ -353,7 +353,7 @@ jobs:
                       android:background="#1E293B"
                       android:lineSpacingExtra="5dp"
                       android:padding="16dp"
-                      android:text="How to Use:\n1. Drag &amp; Drop the side icon onto any message, poetry, or photo to translate in place.\n2. Single Tap the side icon to translate the entire screen or full photo page.\n3. Tap outside to close, or long-press the translation to copy.\n4. Drag along the left or right edge to reposition the dock."
+                      android:text="How to Use:\n1. Select AI Study Mode for sentence-by-sentence original + translation.\n2. Drag &amp; Drop the side icon onto any message, paragraph, or photo area.\n3. Single Tap the side icon to translate the entire screen or full book page.\n4. Tap outside to close, or long-press the translation to copy."
                       android:textColor="#94A3B8"
                       android:textSize="13sp" />
 
@@ -381,7 +381,8 @@ jobs:
 
               private val languages = arrayOf("Bengali", "English", "Arabic", "Hindi", "Urdu", "Spanish", "French")
               private val modes = arrayOf(
-                  "AI Poetic & Literary (Best)",
+                  "AI Study Mode (Sentence-by-Sentence)",
+                  "AI Poetic & Literary",
                   "AI Natural & Fast",
                   "Turbo Basic (Instant Text)"
               )
@@ -402,13 +403,13 @@ jobs:
 
                   val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
                   etApiKey.setText(prefs.getString("api_key", ""))
-                  spinnerLang.setSelection(prefs.getInt("lang_idx", 0))
-                  spinnerMode.setSelection(prefs.getInt("mode_idx", 0))
+                  spinnerLang.setSelection(prefs.getInt("lang_idx", 0).coerceIn(0, languages.lastIndex))
+                  spinnerMode.setSelection(prefs.getInt("mode_idx", 0).coerceIn(0, modes.lastIndex))
 
                   btnStart.setOnClickListener {
                       val apiKey = etApiKey.text.toString().trim()
                       val modeIdx = spinnerMode.selectedItemPosition
-                      if (apiKey.isEmpty() && modeIdx != 2) {
+                      if (apiKey.isEmpty() && modeIdx != 3) {
                           Toast.makeText(this, "Please enter your Gemini API Key.", Toast.LENGTH_LONG).show()
                           return@setOnClickListener
                       }
@@ -465,6 +466,9 @@ jobs:
           import android.graphics.*
           import android.graphics.drawable.GradientDrawable
           import android.os.*
+          import android.text.SpannableStringBuilder
+          import android.text.Spanned
+          import android.text.style.ForegroundColorSpan
           import android.util.Base64
           import android.view.*
           import android.view.accessibility.AccessibilityEvent
@@ -509,7 +513,7 @@ jobs:
               private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
               private val httpClient = OkHttpClient.Builder()
                   .connectTimeout(10, TimeUnit.SECONDS)
-                  .readTimeout(25, TimeUnit.SECONDS)
+                  .readTimeout(28, TimeUnit.SECONDS)
                   .build()
 
               override fun onServiceConnected() {
@@ -739,23 +743,38 @@ jobs:
               }
 
               private fun buildSystemInstruction(): String {
-                  return if (modeIdx == 0) {
-                      """
-                      You are an elite literary translator on the level of ChatGPT and Claude, specializing in deeply natural, idiomatic, emotionally resonant $targetLang.
-                      Rules:
-                      1. NEVER do stiff, robotic, word-for-word translation. Capture the true soul, metaphor, and emotion of the original text.
-                      2. If the text is poetry, shayari, a couplet, or a heartfelt quote (e.g., Urdu, Persian, Arabic, English), render it into graceful, poetic, lyrical $targetLang with smooth rhythm and natural phrasing.
-                      3. If the text is Islamic, scholarly, or formal prose, use eloquent, respectful, and crystal-clear standard $targetLang.
-                      4. If the text is casual chat or slang, translate it into natural everyday spoken $targetLang.
-                      5. Preserve original emojis and line breaks naturally.
-                      6. Output ONLY the final translation. No explanations, no labels, no quotation marks.
+                  return when (modeIdx) {
+                      0 -> """
+                          You are an expert bilingual study translator (ChatGPT/Claude level) translating into natural, accurate, eloquent $targetLang.
+                          Strict Output Format (Sentence-by-Sentence):
+                          1. Break the source text into individual sentences (or individual lines for poetry/couplets).
+                          2. For EVERY sentence, output the exact original sentence on one line.
+                          3. Immediately on the next line, start with "➜ " followed by its smooth, natural, contextually accurate $targetLang translation (never robotic word-for-word).
+                          4. Leave ONE blank line between each sentence pair.
+                          5. Do NOT add headers, numbering, markdown bolding, or extra explanations. Output ONLY the original + ➜ translation pairs.
                       """.trimIndent()
-                  } else {
-                      """
-                      You are an expert translator. Translate the input into smooth, natural, accurate $targetLang.
-                      Avoid literal word-for-word phrasing. Preserve tone, context, and emojis.
-                      Output ONLY the final translation with no intro or extra commentary.
+                      1 -> """
+                          You are an elite literary translator on the level of ChatGPT and Claude, specializing in deeply natural, idiomatic, emotionally resonant $targetLang.
+                          Rules:
+                          1. NEVER do stiff, robotic, word-for-word translation. Capture the true soul, metaphor, and emotion of the original text.
+                          2. If the text is poetry, shayari, a couplet, or a heartfelt quote, render it into graceful, poetic, lyrical $targetLang.
+                          3. If the text is Islamic, scholarly, or formal prose, use eloquent, respectful, and crystal-clear standard $targetLang.
+                          4. Preserve original emojis and line breaks naturally.
+                          5. Output ONLY the final translation. No explanations, no labels, no quotation marks.
                       """.trimIndent()
+                      else -> """
+                          You are an expert translator. Translate the input into smooth, natural, accurate $targetLang.
+                          Avoid literal word-for-word phrasing. Preserve tone, context, and emojis.
+                          Output ONLY the final translation with no intro or extra commentary.
+                      """.trimIndent()
+                  }
+              }
+
+              private fun getTemperature(): Double {
+                  return when (modeIdx) {
+                      0 -> 0.3
+                      1 -> 0.45
+                      else -> 0.25
                   }
               }
 
@@ -798,17 +817,17 @@ jobs:
                   isTranslating = true
                   val spotRect = if (fullScreen) {
                       Rect(
-                          (screenWidth * 0.06f).toInt(),
-                          (screenHeight * 0.16f).toInt(),
-                          (screenWidth * 0.94f).toInt(),
-                          (screenHeight * 0.72f).toInt()
+                          (screenWidth * 0.05f).toInt(),
+                          (screenHeight * 0.14f).toInt(),
+                          (screenWidth * 0.95f).toInt(),
+                          (screenHeight * 0.78f).toInt()
                       )
                   } else {
                       Rect(
-                          (dropX - screenWidth * 0.42f).toInt().coerceAtLeast(24),
-                          (dropY - 120).coerceAtLeast(100),
-                          (dropX + screenWidth * 0.42f).toInt().coerceAtMost(screenWidth - 24),
-                          (dropY + 120).coerceAtMost(screenHeight - 100)
+                          (dropX - screenWidth * 0.44f).toInt().coerceAtLeast(20),
+                          (dropY - 120).coerceAtLeast(90),
+                          (dropX + screenWidth * 0.44f).toInt().coerceAtMost(screenWidth - 20),
+                          (dropY + 120).coerceAtMost(screenHeight - 90)
                       )
                   }
 
@@ -913,28 +932,33 @@ jobs:
               }
 
               private fun translateTextSmart(text: String): TranslationResult {
-                  if (modeIdx == 2 || apiKey.isEmpty()) {
+                  if (modeIdx == 3 || apiKey.isEmpty()) {
                       val basic = callInstantWebTranslate(text) ?: "Translation unavailable."
-                      return TranslationResult(basic, "⚡ Basic")
+                      return TranslationResult(basic, "⚡ Google Basic")
                   }
 
                   val sysPrompt = buildSystemInstruction()
-                  val userPrompt = "Translate this into $targetLang:\n$text"
+                  val userPrompt = if (modeIdx == 0) {
+                      "Break down and translate sentence by sentence into $targetLang:\n$text"
+                  } else {
+                      "Translate this into $targetLang:\n$text"
+                  }
 
                   val initialModels = getCandidateModels()
                   for (model in initialModels) {
                       val res = callGeminiText(model, sysPrompt, userPrompt)
-                      if (res != null) return TranslationResult(res, "✨ AI")
+                      if (res != null) return TranslationResult(res, "✨ $model")
                   }
 
                   val freshModels = discoverAvailableModels().filter { it !in initialModels }
                   for (model in freshModels.take(3)) {
                       val res = callGeminiText(model, sysPrompt, userPrompt)
-                      if (res != null) return TranslationResult(res, "✨ AI")
+                      if (res != null) return TranslationResult(res, "✨ $model")
                   }
 
                   val fallback = callInstantWebTranslate(text) ?: "Network busy. Try again."
-                  return TranslationResult(fallback, "⚡ Basic Fallback")
+                  val formattedFallback = if (modeIdx == 0) "$text\n➜ $fallback" else fallback
+                  return TranslationResult(formattedFallback, "⚡ Google Basic (Fallback)")
               }
 
               private fun callGeminiText(model: String, systemPrompt: String, userPrompt: String): String? {
@@ -953,7 +977,7 @@ jobs:
                               })
                           })
                           put("generationConfig", JSONObject().apply {
-                              put("temperature", if (modeIdx == 0) 0.45 else 0.25)
+                              put("temperature", getTemperature())
                           })
                       }
                       val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
@@ -983,13 +1007,21 @@ jobs:
                   val base64Img = Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
 
                   val sysPrompt = buildSystemInstruction()
-                  val userPrompt = if (fullScreen) {
-                      "Read all visible text in this image and translate it naturally and eloquently into $targetLang."
+                  val userPrompt = if (modeIdx == 0) {
+                      if (fullScreen) {
+                          "Read all visible text in this image and output it sentence by sentence: exact original sentence on one line, then ➜ followed by its natural $targetLang translation on the next line."
+                      } else {
+                          "Read the main text or paragraph in this cropped image and output it sentence by sentence: exact original sentence on one line, then ➜ followed by its natural $targetLang translation on the next line."
+                      }
                   } else {
-                      "Read the main text or paragraph visible in this cropped image and translate it naturally and eloquently into $targetLang."
+                      if (fullScreen) {
+                          "Read all visible text in this image and translate it naturally and eloquently into $targetLang."
+                      } else {
+                          "Read the main text or paragraph visible in this cropped image and translate it naturally and eloquently into $targetLang."
+                      }
                   }
 
-                  fun tryModels(models: List<String>): Pair<String?, String> {
+                  fun tryModels(models: List<String>): Triple<String?, String, String> {
                       var lastErr = "Server busy. Please try again."
                       for (model in models) {
                           try {
@@ -1011,7 +1043,7 @@ jobs:
                                       })
                                   })
                                   put("generationConfig", JSONObject().apply {
-                                      put("temperature", if (modeIdx == 0) 0.45 else 0.25)
+                                      put("temperature", getTemperature())
                                   })
                               }
                               val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
@@ -1029,7 +1061,7 @@ jobs:
                                           .getJSONObject(0)
                                           .getString("text")
                                           .trim()
-                                      return Pair(out, "")
+                                      return Triple(out, model, "")
                                   } else {
                                       lastErr = try {
                                           JSONObject(respStr).getJSONObject("error").getString("message")
@@ -1042,17 +1074,17 @@ jobs:
                               lastErr = e.localizedMessage ?: "Network error"
                           }
                       }
-                      return Pair(null, lastErr)
+                      return Triple(null, "", lastErr)
                   }
 
                   val initialModels = getCandidateModels()
-                  val (res1, err1) = tryModels(initialModels)
-                  if (res1 != null) return TranslationResult(res1, "✨ AI")
+                  val (res1, usedModel1, err1) = tryModels(initialModels)
+                  if (res1 != null) return TranslationResult(res1, "✨ $usedModel1")
 
                   val freshModels = discoverAvailableModels().filter { it !in initialModels }
                   if (freshModels.isNotEmpty()) {
-                      val (res2, err2) = tryModels(freshModels.take(4))
-                      if (res2 != null) return TranslationResult(res2, "✨ AI")
+                      val (res2, usedModel2, err2) = tryModels(freshModels.take(4))
+                      if (res2 != null) return TranslationResult(res2, "✨ $usedModel2")
                       return TranslationResult("API Error: $err2", "Error")
                   }
 
@@ -1101,6 +1133,25 @@ jobs:
                   }
               }
 
+              private fun formatDisplayText(rawText: String, isLoading: Boolean): CharSequence {
+                  if (isLoading || !rawText.contains("➜")) return rawText
+                  val ssb = SpannableStringBuilder()
+                  val lines = rawText.split("\n")
+                  for (i in lines.indices) {
+                      val line = lines[i]
+                      val start = ssb.length
+                      ssb.append(line)
+                      val end = ssb.length
+                      if (line.trim().startsWith("➜")) {
+                          ssb.setSpan(ForegroundColorSpan(Color.WHITE), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                      } else if (line.isNotBlank()) {
+                          ssb.setSpan(ForegroundColorSpan(Color.parseColor("#93C5FD")), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                      }
+                      if (i < lines.lastIndex) ssb.append("\n")
+                  }
+                  return ssb
+              }
+
               private class MaxHeightScrollView(context: Context, private val maxHeightPx: Int) : ScrollView(context) {
                   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                       val limitedSpec = MeasureSpec.makeMeasureSpec(maxHeightPx, MeasureSpec.AT_MOST)
@@ -1124,14 +1175,14 @@ jobs:
                       elevation = 16f
                   }
 
-                  val maxScrollHeight = (screenHeight * 0.55f).toInt()
+                  val maxScrollHeight = (screenHeight * 0.62f).toInt()
                   val scrollView = MaxHeightScrollView(this, maxScrollHeight)
 
                   val tvText = TextView(this).apply {
-                      this.text = text
+                      this.text = formatDisplayText(text, isLoading)
                       setTextColor(if (isLoading) Color.parseColor("#38BDF8") else Color.WHITE)
                       textSize = 14.5f
-                      setLineSpacing(5f, 1.15f)
+                      setLineSpacing(5f, 1.18f)
                       setOnClickListener { removeInlineOverlay() }
                       if (!isLoading) {
                           setOnLongClickListener {
@@ -1152,7 +1203,7 @@ jobs:
                           setTextColor(Color.parseColor("#94A3B8"))
                           textSize = 10.5f
                           gravity = Gravity.END
-                          setPadding(0, (4 * dp).toInt(), 0, 0)
+                          setPadding(0, (6 * dp).toInt(), 0, 0)
                       }
                       container.addView(tvBadge)
                   }
@@ -1166,15 +1217,21 @@ jobs:
                       }
                   }
 
-                  val minW = (120 * dp).toInt()
-                  val maxW = (screenWidth * 0.88f).toInt()
+                  val minW = (130 * dp).toInt()
+                  val maxW = (screenWidth * 0.90f).toInt()
                   val desiredW = if (isLoading) {
                       WindowManager.LayoutParams.WRAP_CONTENT
+                  } else if (modeIdx == 0) {
+                      maxW
                   } else {
                       targetRect.width().coerceIn(minW, maxW)
                   }
 
-                  val overlayX = targetRect.left.coerceIn((16 * dp).toInt(), (screenWidth - minW - (16 * dp).toInt()).coerceAtLeast(16))
+                  val overlayX = if (modeIdx == 0 && !isLoading) {
+                      (screenWidth - maxW) / 2
+                  } else {
+                      targetRect.left.coerceIn((16 * dp).toInt(), (screenWidth - minW - (16 * dp).toInt()).coerceAtLeast(16))
+                  }
                   val overlayY = targetRect.top.coerceIn((70 * dp).toInt(), screenHeight - (180 * dp).toInt())
 
                   val params = WindowManager.LayoutParams(
