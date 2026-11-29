@@ -16,6 +16,7 @@ jobs:
           mkdir -p app/src/main/res/mipmap-anydpi-v26
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/xml
 
           cat << 'EOF' > settings.gradle.kts
           pluginManagement {
@@ -64,8 +65,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 1
-                  versionName = "1.0"
+                  versionCode = 2
+                  versionName = "2.0"
               }
 
               buildTypes {
@@ -91,6 +92,14 @@ jobs:
           }
           EOF
 
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">AI-Mutarzim</string>
+              <string name="accessibility_service_description">Enables AI-Mutarzim floating lens to read and translate text or images on your screen seamlessly without screen recording.</string>
+          </resources>
+          EOF
+
           cat << 'EOF' > app/src/main/res/values/themes.xml
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
@@ -101,6 +110,18 @@ jobs:
                   <item name="android:statusBarColor">#0F172A</item>
               </style>
           </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/xml/accessibility_service_config.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows"
+              android:canRetrieveWindowContent="true"
+              android:canTakeScreenshot="true"
+              android:description="@string/accessibility_service_description"
+              android:notificationTimeout="100" />
           EOF
 
           cat << 'EOF' > app/src/main/res/drawable/ic_launcher_background.xml
@@ -172,15 +193,11 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
               <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
               <application
                   android:allowBackup="true"
                   android:icon="@mipmap/ic_launcher"
-                  android:label="AI-Mutarzim"
+                  android:label="@string/app_name"
                   android:roundIcon="@mipmap/ic_launcher_round"
                   android:supportsRtl="true"
                   android:theme="@style/Theme.AIMutarzim">
@@ -195,10 +212,16 @@ jobs:
                   </activity>
 
                   <service
-                      android:name=".FloatingTranslatorService"
-                      android:enabled="true"
-                      android:exported="false"
-                      android:foregroundServiceType="mediaProjection" />
+                      android:name=".MutarzimAccessibilityService"
+                      android:exported="true"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_service_config" />
+                  </service>
               </application>
           </manifest>
           EOF
@@ -229,15 +252,27 @@ jobs:
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
                       android:layout_marginTop="4dp"
-                      android:layout_marginBottom="24dp"
-                      android:text="Smart AI Screen &amp; Photo Translator"
+                      android:layout_marginBottom="20dp"
+                      android:text="Smart AI Floating Lens Translator"
                       android:textColor="#94A3B8"
                       android:textSize="14sp" />
 
                   <TextView
+                      android:id="@+id/tvStatus"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginBottom="20dp"
+                      android:background="#1E293B"
+                      android:padding="12dp"
+                      android:text="Service Status: Checking..."
+                      android:textColor="#38BDF8"
+                      android:textSize="13sp"
+                      android:textStyle="bold" />
+
+                  <TextView
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
-                      android:text="Gemini API Key (Free from Google AI Studio)"
+                      android:text="Gemini API Key"
                       android:textColor="#E2E8F0"
                       android:textSize="14sp"
                       android:textStyle="bold" />
@@ -271,23 +306,13 @@ jobs:
                       android:background="#1E293B"
                       android:padding="8dp" />
 
-                  <CheckBox
-                      android:id="@+id/cbSpotFocus"
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="16dp"
-                      android:checked="true"
-                      android:text="Spot Focus Mode (আইকনের আশেপাশের লেখা অনুবাদ করবে)"
-                      android:textColor="#CBD5E1"
-                      android:textSize="14sp" />
-
                   <Button
                       android:id="@+id/btnStart"
                       android:layout_width="match_parent"
                       android:layout_height="56dp"
                       android:layout_marginTop="28dp"
                       android:backgroundTint="#4F46E5"
-                      android:text="Start Floating Search Icon"
+                      android:text="Activate Floating Lens"
                       android:textAllCaps="false"
                       android:textColor="#FFFFFF"
                       android:textSize="16sp"
@@ -299,7 +324,7 @@ jobs:
                       android:layout_height="52dp"
                       android:layout_marginTop="12dp"
                       android:backgroundTint="#334155"
-                      android:text="Stop Floating Icon"
+                      android:text="Hide Floating Lens"
                       android:textAllCaps="false"
                       android:textColor="#F87171"
                       android:textSize="15sp" />
@@ -309,11 +334,11 @@ jobs:
                       android:layout_height="wrap_content"
                       android:layout_marginTop="24dp"
                       android:background="#1E293B"
+                      android:lineSpacingExtra="5dp"
                       android:padding="16dp"
-                      android:text="ব্যবহারবিধি:\n১. aistudio.google.com থেকে ফ্রি Gemini API Key নিয়ে ওপরে পেস্ট করুন।\n২. Start বাটনে চাপ দিয়ে Overlay ও Screen permission দিন।\n৩. ভাসমান সার্চ আইকনটি যেকোনো লেখা বা ছবির ওপর নিয়ে ট্যাপ করুন!"
+                      android:text="How to Use:\n1. Paste your free Gemini API Key from aistudio.google.com.\n2. Tap Activate and enable AI-Mutarzim in Accessibility Settings (one-time setup).\n3. Drag the floating icon from the edge onto any sentence or photo, then release to translate.\n4. The icon will automatically snap back to the edge after translation.\n5. Drag it along the left or right edge to reposition its resting dock."
                       android:textColor="#94A3B8"
-                      android:textSize="13sp"
-                      android:lineSpacingExtra="4dp" />
+                      android:textSize="13sp" />
 
               </LinearLayout>
           </ScrollView>
@@ -322,44 +347,20 @@ jobs:
           cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/MainActivity.kt
           package com.aimutarzim.translator
 
-          import android.app.Activity
           import android.content.Context
           import android.content.Intent
-          import android.media.projection.MediaProjectionManager
-          import android.net.Uri
-          import android.os.Build
+          import android.graphics.Color
           import android.os.Bundle
           import android.provider.Settings
           import android.widget.*
-          import androidx.activity.result.contract.ActivityResultContracts
           import androidx.appcompat.app.AppCompatActivity
-          import androidx.core.content.ContextCompat
 
           class MainActivity : AppCompatActivity() {
 
               private lateinit var etApiKey: EditText
               private lateinit var spinnerLang: Spinner
-              private lateinit var cbSpotFocus: CheckBox
-              private val languages = arrayOf("Bengali (বাংলা)", "English", "Arabic (العربية)", "Hindi (हिन्दी)", "Urdu (اردو)")
-
-              private val screenCaptureLauncher = registerForActivityResult(
-                  ActivityResultContracts.StartActivityForResult()
-              ) { result ->
-                  if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-                      val serviceIntent = Intent(this, FloatingTranslatorService::class.java).apply {
-                          putExtra(FloatingTranslatorService.EXTRA_RESULT_CODE, result.resultCode)
-                          putExtra(FloatingTranslatorService.EXTRA_RESULT_DATA, result.data)
-                          putExtra(FloatingTranslatorService.EXTRA_API_KEY, etApiKey.text.toString().trim())
-                          putExtra(FloatingTranslatorService.EXTRA_TARGET_LANG, spinnerLang.selectedItem.toString())
-                          putExtra(FloatingTranslatorService.EXTRA_SPOT_FOCUS, cbSpotFocus.isChecked)
-                      }
-                      ContextCompat.startForegroundService(this, serviceIntent)
-                      Toast.makeText(this, "AI-Mutarzim চালু হয়েছে!", Toast.LENGTH_SHORT).show()
-                      moveTaskToBack(true)
-                  } else {
-                      Toast.makeText(this, "Screen Capture পারমিশন প্রয়োজন।", Toast.LENGTH_SHORT).show()
-                  }
-              }
+              private lateinit var tvStatus: TextView
+              private val languages = arrayOf("Bengali", "English", "Arabic", "Hindi", "Urdu", "Spanish", "French")
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
@@ -367,7 +368,7 @@ jobs:
 
                   etApiKey = findViewById(R.id.etApiKey)
                   spinnerLang = findViewById(R.id.spinnerLang)
-                  cbSpotFocus = findViewById(R.id.cbSpotFocus)
+                  tvStatus = findViewById(R.id.tvStatus)
                   val btnStart = findViewById<Button>(R.id.btnStart)
                   val btnStop = findViewById<Button>(R.id.btnStop)
 
@@ -377,62 +378,70 @@ jobs:
                   val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
                   etApiKey.setText(prefs.getString("api_key", ""))
                   spinnerLang.setSelection(prefs.getInt("lang_idx", 0))
-                  cbSpotFocus.isChecked = prefs.getBoolean("spot_focus", true)
 
                   btnStart.setOnClickListener {
                       val apiKey = etApiKey.text.toString().trim()
                       if (apiKey.isEmpty()) {
-                          Toast.makeText(this, "অনুগ্রহ করে আপনার Gemini API Key দিন।", Toast.LENGTH_LONG).show()
+                          Toast.makeText(this, "Please enter your Gemini API Key.", Toast.LENGTH_LONG).show()
                           return@setOnClickListener
                       }
 
                       prefs.edit()
                           .putString("api_key", apiKey)
                           .putInt("lang_idx", spinnerLang.selectedItemPosition)
-                          .putBoolean("spot_focus", cbSpotFocus.isChecked)
+                          .putString("target_lang", spinnerLang.selectedItem.toString())
+                          .putBoolean("lens_enabled", true)
                           .apply()
 
-                      if (!Settings.canDrawOverlays(this)) {
-                          Toast.makeText(this, "Display over other apps পারমিশন অন করুন", Toast.LENGTH_LONG).show()
-                          val intent = Intent(
-                              Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                              Uri.parse("package:$packageName")
-                          )
-                          startActivity(intent)
-                          return@setOnClickListener
+                      if (MutarzimAccessibilityService.instance != null) {
+                          MutarzimAccessibilityService.instance?.reloadConfigAndShow()
+                          Toast.makeText(this, "AI-Mutarzim lens activated!", Toast.LENGTH_SHORT).show()
+                          moveTaskToBack(true)
+                      } else {
+                          Toast.makeText(this, "Find 'AI-Mutarzim' in Downloaded Apps and turn it ON.", Toast.LENGTH_LONG).show()
+                          startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                       }
-
-                      val projectionManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                      screenCaptureLauncher.launch(projectionManager.createScreenCaptureIntent())
                   }
 
                   btnStop.setOnClickListener {
-                      stopService(Intent(this, FloatingTranslatorService::class.java))
-                      Toast.makeText(this, "AI-Mutarzim বন্ধ করা হয়েছে।", Toast.LENGTH_SHORT).show()
+                      prefs.edit().putBoolean("lens_enabled", false).apply()
+                      MutarzimAccessibilityService.instance?.hideFloatingLens()
+                      Toast.makeText(this, "Floating lens hidden.", Toast.LENGTH_SHORT).show()
+                  }
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  updateStatusUI()
+              }
+
+              private fun updateStatusUI() {
+                  if (MutarzimAccessibilityService.instance != null) {
+                      tvStatus.text = "Service Status: Active (Ready)"
+                      tvStatus.setTextColor(Color.parseColor("#4ADE80"))
+                  } else {
+                      tvStatus.text = "Service Status: Permission Required (Tap Activate)"
+                      tvStatus.setTextColor(Color.parseColor("#FBBF24"))
                   }
               }
           }
           EOF
 
-          cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/FloatingTranslatorService.kt
+          cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/MutarzimAccessibilityService.kt
           package com.aimutarzim.translator
 
+          import android.accessibilityservice.AccessibilityService
+          import android.animation.ValueAnimator
           import android.annotation.SuppressLint
-          import android.app.*
           import android.content.*
-          import android.content.pm.ServiceInfo
           import android.graphics.*
           import android.graphics.drawable.GradientDrawable
-          import android.hardware.display.DisplayManager
-          import android.hardware.display.VirtualDisplay
-          import android.media.ImageReader
-          import android.media.projection.MediaProjection
-          import android.media.projection.MediaProjectionManager
           import android.os.*
           import android.util.Base64
           import android.view.*
+          import android.view.accessibility.AccessibilityEvent
+          import android.view.animation.DecelerateInterpolator
           import android.widget.*
-          import androidx.core.app.NotificationCompat
           import kotlinx.coroutines.*
           import okhttp3.*
           import okhttp3.MediaType.Companion.toMediaType
@@ -441,18 +450,12 @@ jobs:
           import org.json.JSONObject
           import java.io.ByteArrayOutputStream
           import java.util.concurrent.TimeUnit
-          import kotlin.math.abs
+          import kotlin.math.hypot
 
-          class FloatingTranslatorService : Service() {
+          class MutarzimAccessibilityService : AccessibilityService() {
 
               companion object {
-                  const val EXTRA_RESULT_CODE = "result_code"
-                  const val EXTRA_RESULT_DATA = "result_data"
-                  const val EXTRA_API_KEY = "api_key"
-                  const val EXTRA_TARGET_LANG = "target_lang"
-                  const val EXTRA_SPOT_FOCUS = "spot_focus"
-                  private const val CHANNEL_ID = "ai_mutarzim_channel"
-                  private const val NOTIFICATION_ID = 101
+                  var instance: MutarzimAccessibilityService? = null
               }
 
               private lateinit var windowManager: WindowManager
@@ -460,17 +463,14 @@ jobs:
               private var iconParams: WindowManager.LayoutParams? = null
               private var resultCardView: View? = null
 
-              private var mediaProjection: MediaProjection? = null
-              private var virtualDisplay: VirtualDisplay? = null
-              private var imageReader: ImageReader? = null
-
               private var screenWidth = 1080
               private var screenHeight = 1920
-              private var screenDensity = 320
+              private var iconSizePx = 150
+              private var dockX = 0
+              private var dockY = 600
 
               private var apiKey = ""
-              private var targetLang = "Bengali (বাংলা)"
-              private var spotFocus = true
+              private var targetLang = "Bengali"
               private var isTranslating = false
 
               private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -479,82 +479,47 @@ jobs:
                   .readTimeout(45, TimeUnit.SECONDS)
                   .build()
 
-              override fun onBind(intent: Intent?): IBinder? = null
-
-              override fun onCreate() {
-                  super.onCreate()
+              override fun onServiceConnected() {
+                  super.onServiceConnected()
+                  instance = this
                   windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
                   val metrics = resources.displayMetrics
                   screenWidth = metrics.widthPixels
                   screenHeight = metrics.heightPixels
-                  screenDensity = metrics.densityDpi
+                  iconSizePx = (54 * metrics.density).toInt()
+                  dockX = screenWidth - iconSizePx
+                  dockY = screenHeight / 3
+
+                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                  if (prefs.getBoolean("lens_enabled", true)) {
+                      reloadConfigAndShow()
+                  }
               }
 
-              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-                  createNotificationChannel()
-                  val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-                      .setContentTitle("AI-Mutarzim চালু আছে")
-                      .setContentText("যেকোনো লেখা বা ছবির ওপর সার্চ আইকন ট্যাপ করুন")
-                      .setSmallIcon(R.mipmap.ic_launcher)
-                      .setOngoing(true)
-                      .build()
+              override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+              override fun onInterrupt() {}
 
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                      startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+              fun reloadConfigAndShow() {
+                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                  apiKey = prefs.getString("api_key", "") ?: ""
+                  targetLang = prefs.getString("target_lang", "Bengali") ?: "Bengali"
+                  if (floatingIconView == null) {
+                      showFloatingIcon()
                   } else {
-                      startForeground(NOTIFICATION_ID, notification)
+                      floatingIconView?.visibility = View.VISIBLE
                   }
-
-                  val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
-                  val resultData: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                      intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
-                  } else {
-                      @Suppress("DEPRECATION")
-                      intent?.getParcelableExtra(EXTRA_RESULT_DATA)
-                  }
-
-                  apiKey = intent?.getStringExtra(EXTRA_API_KEY) ?: ""
-                  targetLang = intent?.getStringExtra(EXTRA_TARGET_LANG) ?: "Bengali (বাংলা)"
-                  spotFocus = intent?.getBooleanExtra(EXTRA_SPOT_FOCUS, true) ?: true
-
-                  if (resultCode == Activity.RESULT_OK && resultData != null) {
-                      setupMediaProjection(resultCode, resultData)
-                      if (floatingIconView == null) {
-                          showFloatingIcon()
-                      }
-                  } else {
-                      stopSelf()
-                  }
-
-                  return START_NOT_STICKY
               }
 
-              private fun setupMediaProjection(resultCode: Int, data: Intent) {
-                  cleanupProjection()
-                  val mpManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                  mediaProjection = mpManager.getMediaProjection(resultCode, data)
-                  mediaProjection?.registerCallback(object : MediaProjection.Callback() {
-                      override fun onStop() {
-                          stopSelf()
-                      }
-                  }, Handler(Looper.getMainLooper()))
-
-                  imageReader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 2)
-                  virtualDisplay = mediaProjection?.createVirtualDisplay(
-                      "AIMutarzimDisplay",
-                      screenWidth,
-                      screenHeight,
-                      screenDensity,
-                      DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                      imageReader?.surface,
-                      null,
-                      null
-                  )
+              fun hideFloatingLens() {
+                  removeResultCard()
+                  floatingIconView?.let {
+                      try { windowManager.removeView(it) } catch (_: Exception) {}
+                  }
+                  floatingIconView = null
               }
 
               @SuppressLint("ClickableViewAccessibility")
               private fun showFloatingIcon() {
-                  val sizePx = (58 * resources.displayMetrics.density).toInt()
                   val icon = ImageView(this).apply {
                       setImageResource(R.drawable.ic_launcher_foreground)
                       background = GradientDrawable(
@@ -566,18 +531,19 @@ jobs:
                       }
                       elevation = 14f
                       setPadding(6, 6, 6, 6)
+                      alpha = 0.92f
                   }
 
                   val params = WindowManager.LayoutParams(
-                      sizePx,
-                      sizePx,
-                      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                      iconSizePx,
+                      iconSizePx,
+                      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                       PixelFormat.TRANSLUCENT
                   ).apply {
                       gravity = Gravity.TOP or Gravity.START
-                      x = screenWidth - sizePx - 30
-                      y = screenHeight / 3
+                      x = dockX
+                      y = dockY
                   }
 
                   var initialX = 0
@@ -592,19 +558,45 @@ jobs:
                               initialY = params.y
                               initialTouchX = event.rawX
                               initialTouchY = event.rawY
+                              icon.alpha = 1.0f
+                              icon.scaleX = 1.12f
+                              icon.scaleY = 1.12f
                               true
                           }
                           MotionEvent.ACTION_MOVE -> {
                               params.x = initialX + (event.rawX - initialTouchX).toInt()
                               params.y = initialY + (event.rawY - initialTouchY).toInt()
-                              windowManager.updateViewLayout(icon, params)
+                              try { windowManager.updateViewLayout(icon, params) } catch (_: Exception) {}
                               true
                           }
                           MotionEvent.ACTION_UP -> {
-                              val dx = abs(event.rawX - initialTouchX)
-                              val dy = abs(event.rawY - initialTouchY)
-                              if (dx < 15 && dy < 15 && !isTranslating) {
-                                  captureAndTranslate(params.y + sizePx / 2)
+                              icon.scaleX = 1.0f
+                              icon.scaleY = 1.0f
+                              icon.alpha = 0.92f
+
+                              val dx = event.rawX - initialTouchX
+                              val dy = event.rawY - initialTouchY
+                              val dist = hypot(dx.toDouble(), dy.toDouble())
+                              val dropX = event.rawX.toInt()
+                              val dropY = event.rawY.toInt()
+
+                              if (dist < 18) {
+                                  if (!isTranslating) {
+                                      captureAndTranslate(dropY, fullScreen = true)
+                                  }
+                              } else {
+                                  val edgeThreshold = (screenWidth * 0.14f).toInt()
+                                  if (dropX <= edgeThreshold || dropX >= screenWidth - edgeThreshold) {
+                                      dockX = if (dropX < screenWidth / 2) 0 else screenWidth - iconSizePx
+                                      dockY = params.y.coerceIn(100, screenHeight - iconSizePx - 150)
+                                      animateIconToDock()
+                                  } else {
+                                      if (!isTranslating) {
+                                          captureAndTranslate(dropY, fullScreen = false)
+                                      } else {
+                                          animateIconToDock()
+                                      }
+                                  }
                               }
                               true
                           }
@@ -617,83 +609,123 @@ jobs:
                   windowManager.addView(icon, params)
               }
 
-              private fun captureAndTranslate(iconCenterY: Int) {
+              private fun animateIconToDock() {
+                  val icon = floatingIconView ?: return
+                  val params = iconParams ?: return
+                  val startX = params.x
+                  val startY = params.y
+
+                  ValueAnimator.ofFloat(0f, 1f).apply {
+                      duration = 260
+                      interpolator = DecelerateInterpolator()
+                      addUpdateListener { anim ->
+                          val f = anim.animatedValue as Float
+                          params.x = (startX + (dockX - startX) * f).toInt()
+                          params.y = (startY + (dockY - startY) * f).toInt()
+                          try { windowManager.updateViewLayout(icon, params) } catch (_: Exception) {}
+                      }
+                      start()
+                  }
+              }
+
+              private fun captureAndTranslate(targetY: Int, fullScreen: Boolean) {
+                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                  apiKey = prefs.getString("api_key", "") ?: ""
+                  targetLang = prefs.getString("target_lang", "Bengali") ?: "Bengali"
+
+                  if (apiKey.isEmpty()) {
+                      animateIconToDock()
+                      Toast.makeText(this, "Please set your Gemini API Key in AI-Mutarzim.", Toast.LENGTH_SHORT).show()
+                      return
+                  }
+
+                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                      animateIconToDock()
+                      Toast.makeText(this, "Android 11 or higher is required for silent screen capture.", Toast.LENGTH_LONG).show()
+                      return
+                  }
+
                   isTranslating = true
                   removeResultCard()
                   floatingIconView?.visibility = View.INVISIBLE
 
                   Handler(Looper.getMainLooper()).postDelayed({
-                      val bitmap = grabScreenBitmap()
-                      floatingIconView?.visibility = View.VISIBLE
+                      takeScreenshot(
+                          Display.DEFAULT_DISPLAY,
+                          mainExecutor,
+                          object : TakeScreenshotCallback {
+                              override fun onSuccess(screenshot: ScreenshotResult) {
+                                  floatingIconView?.visibility = View.VISIBLE
+                                  animateIconToDock()
 
-                      if (bitmap == null) {
-                          isTranslating = false
-                          Toast.makeText(this, "স্ক্রিন ক্যাপচার করা যায়নি, আবার চেষ্টা করুন।", Toast.LENGTH_SHORT).show()
-                          return@postDelayed
-                      }
+                                  val hardwareBitmap = Bitmap.wrapHardwareBuffer(
+                                      screenshot.hardwareBuffer,
+                                      screenshot.colorSpace
+                                  )
+                                  val fullBitmap = hardwareBitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                                  hardwareBitmap?.recycle()
+                                  screenshot.hardwareBuffer.close()
 
-                      val finalBitmap = if (spotFocus) {
-                          val cropHeight = (screenHeight * 0.42f).toInt().coerceAtLeast(350)
-                          val top = (iconCenterY - cropHeight / 2).coerceIn(0, (bitmap.height - cropHeight).coerceAtLeast(0))
-                          val actualHeight = cropHeight.coerceAtMost(bitmap.height - top)
-                          val cropped = Bitmap.createBitmap(bitmap, 0, top, bitmap.width, actualHeight)
-                          bitmap.recycle()
-                          cropped
-                      } else {
-                          bitmap
-                      }
+                                  if (fullBitmap == null) {
+                                      isTranslating = false
+                                      Toast.makeText(this@MutarzimAccessibilityService, "Capture failed. Try again.", Toast.LENGTH_SHORT).show()
+                                      return
+                                  }
 
-                      showResultCard("AI-Mutarzim অনুবাদ করছে...")
+                                  val finalBitmap = if (fullScreen) {
+                                      fullBitmap
+                                  } else {
+                                      val cropHeight = (fullBitmap.height * 0.24f).toInt().coerceAtLeast(320)
+                                      val top = (targetY - cropHeight / 2).coerceIn(0, (fullBitmap.height - cropHeight).coerceAtLeast(0))
+                                      val actualHeight = cropHeight.coerceAtMost(fullBitmap.height - top)
+                                      val cropped = Bitmap.createBitmap(fullBitmap, 0, top, fullBitmap.width, actualHeight)
+                                      fullBitmap.recycle()
+                                      cropped
+                                  }
 
-                      serviceScope.launch {
-                          val translatedText = withContext(Dispatchers.IO) {
-                              callGeminiApi(finalBitmap)
+                                  showResultCard("Translating...")
+
+                                  serviceScope.launch {
+                                      val result = withContext(Dispatchers.IO) {
+                                          callGeminiApi(finalBitmap, fullScreen)
+                                      }
+                                      finalBitmap.recycle()
+                                      showResultCard(result)
+                                      isTranslating = false
+                                  }
+                              }
+
+                              override fun onFailure(errorCode: Int) {
+                                  floatingIconView?.visibility = View.VISIBLE
+                                  animateIconToDock()
+                                  isTranslating = false
+                                  Toast.makeText(this@MutarzimAccessibilityService, "Screen capture error ($errorCode).", Toast.LENGTH_SHORT).show()
+                              }
                           }
-                          finalBitmap.recycle()
-                          showResultCard(translatedText)
-                          isTranslating = false
-                      }
-                  }, 220)
-              }
-
-              private fun grabScreenBitmap(): Bitmap? {
-                  val image = imageReader?.acquireLatestImage() ?: return null
-                  return try {
-                      val plane = image.planes[0]
-                      val buffer = plane.buffer
-                      val pixelStride = plane.pixelStride
-                      val rowStride = plane.rowStride
-                      val rowPadding = rowStride - pixelStride * screenWidth
-                      val fullBitmap = Bitmap.createBitmap(
-                          screenWidth + rowPadding / pixelStride,
-                          screenHeight,
-                          Bitmap.Config.ARGB_8888
                       )
-                      fullBitmap.copyPixelsFromBuffer(buffer)
-                      val cleanBitmap = Bitmap.createBitmap(fullBitmap, 0, 0, screenWidth, screenHeight)
-                      fullBitmap.recycle()
-                      cleanBitmap
-                  } catch (e: Exception) {
-                      null
-                  } finally {
-                      image.close()
-                  }
+                  }, 120)
               }
 
-              private fun callGeminiApi(bitmap: Bitmap): String {
+              private fun callGeminiApi(bitmap: Bitmap, fullScreen: Boolean): String {
                   return try {
                       val stream = ByteArrayOutputStream()
-                      bitmap.compress(Bitmap.CompressFormat.JPEG, 80, stream)
+                      bitmap.compress(Bitmap.CompressFormat.JPEG, 82, stream)
                       val base64Img = Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
 
+                      val focusInstruction = if (fullScreen) {
+                          "Read all visible text in this screen image."
+                      } else {
+                          "Focus specifically on the main sentence, chat message, or text located near the center of this cropped image."
+                      }
+
                       val prompt = """
-                          You are AI-Mutarzim, an elite translator matching Gemini, ChatGPT, and Claude quality.
-                          Read all visible text in this image (including text inside photos, chats, documents, or UI).
+                          You are AI-Mutarzim, an elite AI translator.
+                          $focusInstruction
                           Translate it naturally, accurately, and contextually into $targetLang.
                           Rules:
-                          - Return ONLY the clean, natural translation (no robotic intro like "Here is the translation").
-                          - Keep formatting clear and easy to read.
-                          - If there is no readable text in the image, briefly describe what is in the image in $targetLang.
+                          - Return ONLY the clean, natural translation. No intro, no notes, no quotes.
+                          - Preserve meaning, tone, and clarity.
+                          - If the image has no text, briefly describe what is shown in $targetLang.
                       """.trimIndent()
 
                       val requestJson = JSONObject().apply {
@@ -710,7 +742,7 @@ jobs:
                           })
                       }
 
-                      val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey"
+                      val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=$apiKey"
                       val body = requestJson.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
                       val request = Request.Builder().url(url).post(body).build()
 
@@ -734,7 +766,7 @@ jobs:
                               .trim()
                       }
                   } catch (e: Exception) {
-                      "Error: ${e.localizedMessage ?: "ইন্টারনেট বা API Key চেক করুন।"}"
+                      "Error: ${e.localizedMessage ?: "Check your internet connection or API Key."}"
                   }
               }
 
@@ -746,7 +778,7 @@ jobs:
                       orientation = LinearLayout.VERTICAL
                       setPadding((18 * dp).toInt(), (14 * dp).toInt(), (18 * dp).toInt(), (16 * dp).toInt())
                       background = GradientDrawable().apply {
-                          setColor(Color.parseColor("#F00F172A"))
+                          setColor(Color.parseColor("#F20F172A"))
                           cornerRadius = 20 * dp
                           setStroke((1.5f * dp).toInt(), Color.parseColor("#4F46E5"))
                       }
@@ -773,7 +805,7 @@ jobs:
                       setOnClickListener {
                           val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                           clipboard.setPrimaryClip(ClipData.newPlainText("AI-Mutarzim", text))
-                          Toast.makeText(this@FloatingTranslatorService, "কপি হয়েছে!", Toast.LENGTH_SHORT).show()
+                          Toast.makeText(this@MutarzimAccessibilityService, "Copied!", Toast.LENGTH_SHORT).show()
                       }
                   }
 
@@ -804,7 +836,7 @@ jobs:
                       this.text = text
                       setTextColor(Color.WHITE)
                       textSize = 15f
-                      setLineSpacing(6f, 1.1f)
+                      setLineSpacing(6f, 1.15f)
                   }
 
                   scrollView.addView(tvResult)
@@ -814,7 +846,7 @@ jobs:
                   val params = WindowManager.LayoutParams(
                       cardWidth,
                       WindowManager.LayoutParams.WRAP_CONTENT,
-                      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                       WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                       PixelFormat.TRANSLUCENT
                   ).apply {
@@ -833,34 +865,11 @@ jobs:
                   resultCardView = null
               }
 
-              private fun cleanupProjection() {
-                  virtualDisplay?.release()
-                  imageReader?.close()
-                  mediaProjection?.stop()
-                  virtualDisplay = null
-                  imageReader = null
-                  mediaProjection = null
-              }
-
-              private fun createNotificationChannel() {
-                  val channel = NotificationChannel(
-                      CHANNEL_ID,
-                      "AI-Mutarzim Service",
-                      NotificationManager.IMPORTANCE_LOW
-                  )
-                  val manager = getSystemService(NotificationManager::class.java)
-                  manager.createNotificationChannel(channel)
-              }
-
               override fun onDestroy() {
                   super.onDestroy()
+                  instance = null
                   serviceScope.cancel()
-                  removeResultCard()
-                  floatingIconView?.let {
-                      try { windowManager.removeView(it) } catch (_: Exception) {}
-                  }
-                  floatingIconView = null
-                  cleanupProjection()
+                  hideFloatingLens()
               }
           }
           EOF
