@@ -65,8 +65,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 2
-                  versionName = "2.0"
+                  versionCode = 3
+                  versionName = "3.0"
               }
 
               buildTypes {
@@ -96,7 +96,7 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
               <string name="app_name">AI-Mutarzim</string>
-              <string name="accessibility_service_description">Enables AI-Mutarzim floating lens to read and translate text or images on your screen seamlessly without screen recording.</string>
+              <string name="accessibility_service_description">Enables AI-Mutarzim floating lens to instantly read and translate on-screen text and photos in place.</string>
           </resources>
           EOF
 
@@ -115,9 +115,9 @@ jobs:
           cat << 'EOF' > app/src/main/res/xml/accessibility_service_config.xml
           <?xml version="1.0" encoding="utf-8"?>
           <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-              android:accessibilityEventTypes="typeWindowStateChanged"
+              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
               android:accessibilityFeedbackType="feedbackGeneric"
-              android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows"
+              android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
               android:canRetrieveWindowContent="true"
               android:canTakeScreenshot="true"
               android:description="@string/accessibility_service_description"
@@ -253,7 +253,7 @@ jobs:
                       android:layout_height="wrap_content"
                       android:layout_marginTop="4dp"
                       android:layout_marginBottom="20dp"
-                      android:text="Smart AI Floating Lens Translator"
+                      android:text="Instant In-Place AI Screen &amp; Photo Translator"
                       android:textColor="#94A3B8"
                       android:textSize="14sp" />
 
@@ -293,7 +293,7 @@ jobs:
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
                       android:layout_marginTop="20dp"
-                      android:text="Target Translation Language"
+                      android:text="Target Language"
                       android:textColor="#E2E8F0"
                       android:textSize="14sp"
                       android:textStyle="bold" />
@@ -306,11 +306,21 @@ jobs:
                       android:background="#1E293B"
                       android:padding="8dp" />
 
+                  <CheckBox
+                      android:id="@+id/cbFastMode"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="14dp"
+                      android:checked="false"
+                      android:text="Turbo Speed Mode (Instant text translation, AI for photos)"
+                      android:textColor="#CBD5E1"
+                      android:textSize="13sp" />
+
                   <Button
                       android:id="@+id/btnStart"
                       android:layout_width="match_parent"
                       android:layout_height="56dp"
-                      android:layout_marginTop="28dp"
+                      android:layout_marginTop="24dp"
                       android:backgroundTint="#4F46E5"
                       android:text="Activate Floating Lens"
                       android:textAllCaps="false"
@@ -332,11 +342,11 @@ jobs:
                   <TextView
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
-                      android:layout_marginTop="24dp"
+                      android:layout_marginTop="22dp"
                       android:background="#1E293B"
                       android:lineSpacingExtra="5dp"
                       android:padding="16dp"
-                      android:text="How to Use:\n1. Paste your free Gemini API Key from aistudio.google.com.\n2. Tap Activate and enable AI-Mutarzim in Accessibility Settings (one-time setup).\n3. Drag the floating icon from the edge onto any sentence or photo, then release to translate.\n4. The icon will automatically snap back to the edge after translation.\n5. Drag it along the left or right edge to reposition its resting dock."
+                      android:text="How to Use:\n1. Enter your Gemini API Key and tap Activate.\n2. Enable AI-Mutarzim in Accessibility Settings.\n3. Drag the half-hidden side icon onto any message, sentence, or photo and release.\n4. Translation appears directly on top of that text. Tap anywhere to dismiss, or long-press the translation to copy."
                       android:textColor="#94A3B8"
                       android:textSize="13sp" />
 
@@ -359,6 +369,7 @@ jobs:
 
               private lateinit var etApiKey: EditText
               private lateinit var spinnerLang: Spinner
+              private lateinit var cbFastMode: CheckBox
               private lateinit var tvStatus: TextView
               private val languages = arrayOf("Bengali", "English", "Arabic", "Hindi", "Urdu", "Spanish", "French")
 
@@ -368,6 +379,7 @@ jobs:
 
                   etApiKey = findViewById(R.id.etApiKey)
                   spinnerLang = findViewById(R.id.spinnerLang)
+                  cbFastMode = findViewById(R.id.cbFastMode)
                   tvStatus = findViewById(R.id.tvStatus)
                   val btnStart = findViewById<Button>(R.id.btnStart)
                   val btnStop = findViewById<Button>(R.id.btnStop)
@@ -378,10 +390,11 @@ jobs:
                   val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
                   etApiKey.setText(prefs.getString("api_key", ""))
                   spinnerLang.setSelection(prefs.getInt("lang_idx", 0))
+                  cbFastMode.isChecked = prefs.getBoolean("fast_mode", false)
 
                   btnStart.setOnClickListener {
                       val apiKey = etApiKey.text.toString().trim()
-                      if (apiKey.isEmpty()) {
+                      if (apiKey.isEmpty() && !cbFastMode.isChecked) {
                           Toast.makeText(this, "Please enter your Gemini API Key.", Toast.LENGTH_LONG).show()
                           return@setOnClickListener
                       }
@@ -390,15 +403,16 @@ jobs:
                           .putString("api_key", apiKey)
                           .putInt("lang_idx", spinnerLang.selectedItemPosition)
                           .putString("target_lang", spinnerLang.selectedItem.toString())
+                          .putBoolean("fast_mode", cbFastMode.isChecked)
                           .putBoolean("lens_enabled", true)
                           .apply()
 
                       if (MutarzimAccessibilityService.instance != null) {
                           MutarzimAccessibilityService.instance?.reloadConfigAndShow()
-                          Toast.makeText(this, "AI-Mutarzim lens activated!", Toast.LENGTH_SHORT).show()
+                          Toast.makeText(this, "AI-Mutarzim activated!", Toast.LENGTH_SHORT).show()
                           moveTaskToBack(true)
                       } else {
-                          Toast.makeText(this, "Find 'AI-Mutarzim' in Downloaded Apps and turn it ON.", Toast.LENGTH_LONG).show()
+                          Toast.makeText(this, "Enable AI-Mutarzim in Accessibility Settings.", Toast.LENGTH_LONG).show()
                           startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                       }
                   }
@@ -440,6 +454,7 @@ jobs:
           import android.util.Base64
           import android.view.*
           import android.view.accessibility.AccessibilityEvent
+          import android.view.accessibility.AccessibilityNodeInfo
           import android.view.animation.DecelerateInterpolator
           import android.widget.*
           import kotlinx.coroutines.*
@@ -449,6 +464,7 @@ jobs:
           import org.json.JSONArray
           import org.json.JSONObject
           import java.io.ByteArrayOutputStream
+          import java.net.URLEncoder
           import java.util.concurrent.TimeUnit
           import kotlin.math.hypot
 
@@ -461,22 +477,23 @@ jobs:
               private lateinit var windowManager: WindowManager
               private var floatingIconView: ImageView? = null
               private var iconParams: WindowManager.LayoutParams? = null
-              private var resultCardView: View? = null
+              private var inlineOverlayView: View? = null
 
               private var screenWidth = 1080
               private var screenHeight = 1920
-              private var iconSizePx = 150
-              private var dockX = 0
+              private var iconSizePx = 140
+              private var isDockedRight = true
               private var dockY = 600
 
               private var apiKey = ""
               private var targetLang = "Bengali"
+              private var fastMode = false
               private var isTranslating = false
 
               private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
               private val httpClient = OkHttpClient.Builder()
-                  .connectTimeout(30, TimeUnit.SECONDS)
-                  .readTimeout(45, TimeUnit.SECONDS)
+                  .connectTimeout(8, TimeUnit.SECONDS)
+                  .readTimeout(15, TimeUnit.SECONDS)
                   .build()
 
               override fun onServiceConnected() {
@@ -486,8 +503,7 @@ jobs:
                   val metrics = resources.displayMetrics
                   screenWidth = metrics.widthPixels
                   screenHeight = metrics.heightPixels
-                  iconSizePx = (54 * metrics.density).toInt()
-                  dockX = screenWidth - iconSizePx
+                  iconSizePx = (52 * metrics.density).toInt()
                   dockY = screenHeight / 3
 
                   val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
@@ -499,10 +515,19 @@ jobs:
               override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
               override fun onInterrupt() {}
 
+              private fun getDockedX(): Int {
+                  return if (isDockedRight) {
+                      screenWidth - (iconSizePx / 2)
+                  } else {
+                      -(iconSizePx / 2)
+                  }
+              }
+
               fun reloadConfigAndShow() {
                   val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
                   apiKey = prefs.getString("api_key", "") ?: ""
                   targetLang = prefs.getString("target_lang", "Bengali") ?: "Bengali"
+                  fastMode = prefs.getBoolean("fast_mode", false)
                   if (floatingIconView == null) {
                       showFloatingIcon()
                   } else {
@@ -511,7 +536,7 @@ jobs:
               }
 
               fun hideFloatingLens() {
-                  removeResultCard()
+                  removeInlineOverlay()
                   floatingIconView?.let {
                       try { windowManager.removeView(it) } catch (_: Exception) {}
                   }
@@ -527,75 +552,64 @@ jobs:
                           intArrayOf(Color.parseColor("#4F46E5"), Color.parseColor("#9333EA"))
                       ).apply {
                           shape = GradientDrawable.OVAL
-                          setStroke(4, Color.parseColor("#38BDF8"))
+                          setStroke(3, Color.parseColor("#38BDF8"))
                       }
-                      elevation = 14f
-                      setPadding(6, 6, 6, 6)
-                      alpha = 0.92f
+                      elevation = 12f
+                      setPadding(5, 5, 5, 5)
+                      alpha = 0.72f
                   }
 
                   val params = WindowManager.LayoutParams(
                       iconSizePx,
                       iconSizePx,
                       WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                       PixelFormat.TRANSLUCENT
                   ).apply {
                       gravity = Gravity.TOP or Gravity.START
-                      x = dockX
+                      x = getDockedX()
                       y = dockY
                   }
 
-                  var initialX = 0
-                  var initialY = 0
                   var initialTouchX = 0f
                   var initialTouchY = 0f
 
                   icon.setOnTouchListener { _, event ->
                       when (event.action) {
                           MotionEvent.ACTION_DOWN -> {
-                              initialX = params.x
-                              initialY = params.y
                               initialTouchX = event.rawX
                               initialTouchY = event.rawY
+                              removeInlineOverlay()
                               icon.alpha = 1.0f
-                              icon.scaleX = 1.12f
-                              icon.scaleY = 1.12f
+                              icon.scaleX = 1.15f
+                              icon.scaleY = 1.15f
                               true
                           }
                           MotionEvent.ACTION_MOVE -> {
-                              params.x = initialX + (event.rawX - initialTouchX).toInt()
-                              params.y = initialY + (event.rawY - initialTouchY).toInt()
+                              params.x = (event.rawX - iconSizePx / 2).toInt()
+                              params.y = (event.rawY - iconSizePx / 2).toInt()
                               try { windowManager.updateViewLayout(icon, params) } catch (_: Exception) {}
                               true
                           }
                           MotionEvent.ACTION_UP -> {
                               icon.scaleX = 1.0f
                               icon.scaleY = 1.0f
-                              icon.alpha = 0.92f
 
-                              val dx = event.rawX - initialTouchX
-                              val dy = event.rawY - initialTouchY
-                              val dist = hypot(dx.toDouble(), dy.toDouble())
                               val dropX = event.rawX.toInt()
                               val dropY = event.rawY.toInt()
+                              val dist = hypot((event.rawX - initialTouchX).toDouble(), (event.rawY - initialTouchY).toDouble())
+                              val edgeZone = (screenWidth * 0.12f).toInt()
 
-                              if (dist < 18) {
-                                  if (!isTranslating) {
-                                      captureAndTranslate(dropY, fullScreen = true)
-                                  }
+                              if (dist < 16) {
+                                  animateIconToDock()
+                              } else if (dropX <= edgeZone || dropX >= screenWidth - edgeZone) {
+                                  isDockedRight = dropX >= screenWidth / 2
+                                  dockY = dropY.coerceIn(120, screenHeight - iconSizePx - 140)
+                                  animateIconToDock()
                               } else {
-                                  val edgeThreshold = (screenWidth * 0.14f).toInt()
-                                  if (dropX <= edgeThreshold || dropX >= screenWidth - edgeThreshold) {
-                                      dockX = if (dropX < screenWidth / 2) 0 else screenWidth - iconSizePx
-                                      dockY = params.y.coerceIn(100, screenHeight - iconSizePx - 150)
-                                      animateIconToDock()
-                                  } else {
-                                      if (!isTranslating) {
-                                          captureAndTranslate(dropY, fullScreen = false)
-                                      } else {
-                                          animateIconToDock()
-                                      }
+                                  animateIconToDock()
+                                  if (!isTranslating) {
+                                      translateAtSpot(dropX, dropY)
                                   }
                               }
                               true
@@ -614,41 +628,101 @@ jobs:
                   val params = iconParams ?: return
                   val startX = params.x
                   val startY = params.y
+                  val targetX = getDockedX()
+                  val targetY = dockY
 
                   ValueAnimator.ofFloat(0f, 1f).apply {
-                      duration = 260
+                      duration = 220
                       interpolator = DecelerateInterpolator()
                       addUpdateListener { anim ->
                           val f = anim.animatedValue as Float
-                          params.x = (startX + (dockX - startX) * f).toInt()
-                          params.y = (startY + (dockY - startY) * f).toInt()
+                          params.x = (startX + (targetX - startX) * f).toInt()
+                          params.y = (startY + (targetY - startY) * f).toInt()
+                          icon.alpha = 1.0f - (0.28f * f)
                           try { windowManager.updateViewLayout(icon, params) } catch (_: Exception) {}
                       }
                       start()
                   }
               }
 
-              private fun captureAndTranslate(targetY: Int, fullScreen: Boolean) {
+              private data class FoundTextNode(val text: String, val bounds: Rect)
+
+              private fun findTextNodeAt(x: Int, y: Int): FoundTextNode? {
+                  var bestMatch: FoundTextNode? = null
+                  var smallestArea = Long.MAX_VALUE
+
+                  fun searchNode(node: AccessibilityNodeInfo?) {
+                      if (node == null) return
+                      val rect = Rect()
+                      node.getBoundsInScreen(rect)
+                      if (rect.contains(x, y) && rect.width() > 0 && rect.height() > 0) {
+                          val text = node.text?.toString()?.trim()
+                          if (!text.isNullOrEmpty() && text.length >= 2) {
+                              val area = rect.width().toLong() * rect.height().toLong()
+                              if (area < smallestArea) {
+                                  smallestArea = area
+                                  bestMatch = FoundTextNode(text, Rect(rect))
+                              }
+                          }
+                          for (i in 0 until node.childCount) {
+                              searchNode(node.getChild(i))
+                          }
+                      }
+                  }
+
+                  try {
+                      val activeRoot = rootInActiveWindow
+                      if (activeRoot != null) {
+                          searchNode(activeRoot)
+                      }
+                      if (bestMatch == null) {
+                          for (window in windows) {
+                              val root = window.root ?: continue
+                              searchNode(root)
+                          }
+                      }
+                  } catch (_: Exception) {}
+
+                  return bestMatch
+              }
+
+              private fun translateAtSpot(dropX: Int, dropY: Int) {
                   val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
                   apiKey = prefs.getString("api_key", "") ?: ""
                   targetLang = prefs.getString("target_lang", "Bengali") ?: "Bengali"
-
-                  if (apiKey.isEmpty()) {
-                      animateIconToDock()
-                      Toast.makeText(this, "Please set your Gemini API Key in AI-Mutarzim.", Toast.LENGTH_SHORT).show()
-                      return
-                  }
-
-                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-                      animateIconToDock()
-                      Toast.makeText(this, "Android 11 or higher is required for silent screen capture.", Toast.LENGTH_LONG).show()
-                      return
-                  }
+                  fastMode = prefs.getBoolean("fast_mode", false)
 
                   isTranslating = true
-                  removeResultCard()
-                  floatingIconView?.visibility = View.INVISIBLE
 
+                  // Step 1: Try instant text extraction directly at drop point (0ms OCR)
+                  val foundNode = findTextNodeAt(dropX, dropY)
+                  if (foundNode != null) {
+                      showInlineOverlay("...", foundNode.bounds, isLoading = true)
+                      serviceScope.launch {
+                          val translated = withContext(Dispatchers.IO) {
+                              translateTextSmart(foundNode.text)
+                          }
+                          showInlineOverlay(translated, foundNode.bounds, isLoading = false)
+                          isTranslating = false
+                      }
+                      return
+                  }
+
+                  // Step 2: Photo/Image fallback (silent screenshot cropped tightly around drop point)
+                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                      isTranslating = false
+                      Toast.makeText(this, "Android 11+ required for photo translation.", Toast.LENGTH_SHORT).show()
+                      return
+                  }
+
+                  val spotRect = Rect(
+                      (dropX - screenWidth * 0.38f).toInt().coerceAtLeast(24),
+                      (dropY - 90).coerceAtLeast(100),
+                      (dropX + screenWidth * 0.38f).toInt().coerceAtMost(screenWidth - 24),
+                      (dropY + 90).coerceAtMost(screenHeight - 100)
+                  )
+
+                  floatingIconView?.visibility = View.INVISIBLE
                   Handler(Looper.getMainLooper()).postDelayed({
                       takeScreenshot(
                           Display.DEFAULT_DISPLAY,
@@ -656,8 +730,6 @@ jobs:
                           object : TakeScreenshotCallback {
                               override fun onSuccess(screenshot: ScreenshotResult) {
                                   floatingIconView?.visibility = View.VISIBLE
-                                  animateIconToDock()
-
                                   val hardwareBitmap = Bitmap.wrapHardwareBuffer(
                                       screenshot.hardwareBuffer,
                                       screenshot.colorSpace
@@ -668,95 +740,77 @@ jobs:
 
                                   if (fullBitmap == null) {
                                       isTranslating = false
-                                      Toast.makeText(this@MutarzimAccessibilityService, "Capture failed. Try again.", Toast.LENGTH_SHORT).show()
                                       return
                                   }
 
-                                  val finalBitmap = if (fullScreen) {
-                                      fullBitmap
-                                  } else {
-                                      val cropHeight = (fullBitmap.height * 0.24f).toInt().coerceAtLeast(320)
-                                      val top = (targetY - cropHeight / 2).coerceIn(0, (fullBitmap.height - cropHeight).coerceAtLeast(0))
-                                      val actualHeight = cropHeight.coerceAtMost(fullBitmap.height - top)
-                                      val cropped = Bitmap.createBitmap(fullBitmap, 0, top, fullBitmap.width, actualHeight)
-                                      fullBitmap.recycle()
-                                      cropped
-                                  }
+                                  val cropHeight = (fullBitmap.height * 0.22f).toInt().coerceAtLeast(260)
+                                  val top = (dropY - cropHeight / 2).coerceIn(0, (fullBitmap.height - cropHeight).coerceAtLeast(0))
+                                  val actualHeight = cropHeight.coerceAtMost(fullBitmap.height - top)
+                                  val cropped = Bitmap.createBitmap(fullBitmap, 0, top, fullBitmap.width, actualHeight)
+                                  fullBitmap.recycle()
 
-                                  showResultCard("Translating...")
+                                  // Downscale for ultra-fast upload
+                                  val scaledWidth = 640.coerceAtMost(cropped.width)
+                                  val scaledHeight = (cropped.height * (scaledWidth.toFloat() / cropped.width)).toInt()
+                                  val fastBitmap = Bitmap.createScaledBitmap(cropped, scaledWidth, scaledHeight, true)
+                                  if (fastBitmap != cropped) cropped.recycle()
+
+                                  showInlineOverlay("...", spotRect, isLoading = true)
 
                                   serviceScope.launch {
                                       val result = withContext(Dispatchers.IO) {
-                                          callGeminiApi(finalBitmap, fullScreen)
+                                          callGeminiImageWithFallback(fastBitmap)
                                       }
-                                      finalBitmap.recycle()
-                                      showResultCard(result)
+                                      fastBitmap.recycle()
+                                      showInlineOverlay(result, spotRect, isLoading = false)
                                       isTranslating = false
                                   }
                               }
 
                               override fun onFailure(errorCode: Int) {
                                   floatingIconView?.visibility = View.VISIBLE
-                                  animateIconToDock()
                                   isTranslating = false
-                                  Toast.makeText(this@MutarzimAccessibilityService, "Screen capture error ($errorCode).", Toast.LENGTH_SHORT).show()
                               }
                           }
                       )
-                  }, 120)
+                  }, 80)
               }
 
-              private fun callGeminiApi(bitmap: Bitmap, fullScreen: Boolean): String {
+              private fun translateTextSmart(text: String): String {
+                  if (fastMode || apiKey.isEmpty()) {
+                      return callInstantWebTranslate(text) ?: "Translation unavailable."
+                  }
+
+                  val geminiModels = listOf("gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-2.5-flash-lite")
+                  val prompt = "Translate to natural $targetLang. Output ONLY the translation, nothing else:\n$text"
+
+                  for (model in geminiModels) {
+                      val res = callGeminiText(model, prompt)
+                      if (res != null) return res
+                  }
+
+                  // Instant fallback if Gemini has temporary high demand
+                  return callInstantWebTranslate(text) ?: "Network busy. Try again."
+              }
+
+              private fun callGeminiText(model: String, prompt: String): String? {
                   return try {
-                      val stream = ByteArrayOutputStream()
-                      bitmap.compress(Bitmap.CompressFormat.JPEG, 82, stream)
-                      val base64Img = Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
-
-                      val focusInstruction = if (fullScreen) {
-                          "Read all visible text in this screen image."
-                      } else {
-                          "Focus specifically on the main sentence, chat message, or text located near the center of this cropped image."
-                      }
-
-                      val prompt = """
-                          You are AI-Mutarzim, an elite AI translator.
-                          $focusInstruction
-                          Translate it naturally, accurately, and contextually into $targetLang.
-                          Rules:
-                          - Return ONLY the clean, natural translation. No intro, no notes, no quotes.
-                          - Preserve meaning, tone, and clarity.
-                          - If the image has no text, briefly describe what is shown in $targetLang.
-                      """.trimIndent()
-
                       val requestJson = JSONObject().apply {
                           put("contents", JSONArray().apply {
                               put(JSONObject().apply {
                                   put("parts", JSONArray().apply {
                                       put(JSONObject().put("text", prompt))
-                                      put(JSONObject().put("inline_data", JSONObject().apply {
-                                          put("mime_type", "image/jpeg")
-                                          put("data", base64Img)
-                                      }))
                                   })
                               })
                           })
                       }
-
-                      val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=$apiKey"
+                      val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
                       val body = requestJson.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
                       val request = Request.Builder().url(url).post(body).build()
 
                       httpClient.newCall(request).execute().use { response ->
-                          val responseStr = response.body?.string() ?: ""
-                          if (!response.isSuccessful) {
-                              val errMsg = try {
-                                  JSONObject(responseStr).getJSONObject("error").getString("message")
-                              } catch (e: Exception) {
-                                  "HTTP ${response.code}"
-                              }
-                              return "API Error: $errMsg"
-                          }
-                          val json = JSONObject(responseStr)
+                          if (!response.isSuccessful) return null
+                          val json = JSONObject(response.body?.string() ?: return null)
                           json.getJSONArray("candidates")
                               .getJSONObject(0)
                               .getJSONObject("content")
@@ -765,104 +819,187 @@ jobs:
                               .getString("text")
                               .trim()
                       }
-                  } catch (e: Exception) {
-                      "Error: ${e.localizedMessage ?: "Check your internet connection or API Key."}"
+                  } catch (_: Exception) {
+                      null
                   }
               }
 
-              private fun showResultCard(text: String) {
-                  removeResultCard()
+              private fun callGeminiImageWithFallback(bitmap: Bitmap): String {
+                  if (apiKey.isEmpty()) return "Set Gemini API Key for photo translation."
+                  val stream = ByteArrayOutputStream()
+                  bitmap.compress(Bitmap.CompressFormat.JPEG, 62, stream)
+                  val base64Img = Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
+
+                  val prompt = "Read the main text near the center of this image and translate it naturally into $targetLang. Output ONLY the translation."
+                  val geminiModels = listOf("gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-2.5-flash-lite")
+
+                  var lastErr = "Server busy. Please try again."
+                  for (model in geminiModels) {
+                      try {
+                          val requestJson = JSONObject().apply {
+                              put("contents", JSONArray().apply {
+                                  put(JSONObject().apply {
+                                      put("parts", JSONArray().apply {
+                                          put(JSONObject().put("text", prompt))
+                                          put(JSONObject().put("inline_data", JSONObject().apply {
+                                              put("mime_type", "image/jpeg")
+                                              put("data", base64Img)
+                                          }))
+                                      })
+                                  })
+                              })
+                          }
+                          val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
+                          val body = requestJson.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                          val request = Request.Builder().url(url).post(body).build()
+
+                          httpClient.newCall(request).execute().use { response ->
+                              val respStr = response.body?.string() ?: ""
+                              if (response.isSuccessful) {
+                                  val json = JSONObject(respStr)
+                                  return json.getJSONArray("candidates")
+                                      .getJSONObject(0)
+                                      .getJSONObject("content")
+                                      .getJSONArray("parts")
+                                      .getJSONObject(0)
+                                      .getString("text")
+                                      .trim()
+                              } else {
+                                  lastErr = try {
+                                      JSONObject(respStr).getJSONObject("error").getString("message")
+                                  } catch (_: Exception) {
+                                      "HTTP ${response.code}"
+                                  }
+                              }
+                          }
+                      } catch (e: Exception) {
+                          lastErr = e.localizedMessage ?: "Network error"
+                      }
+                  }
+                  return lastErr
+              }
+
+              private fun getLangCode(lang: String): String {
+                  return when (lang) {
+                      "Bengali" -> "bn"
+                      "English" -> "en"
+                      "Arabic" -> "ar"
+                      "Hindi" -> "hi"
+                      "Urdu" -> "ur"
+                      "Spanish" -> "es"
+                      "French" -> "fr"
+                      else -> "bn"
+                  }
+              }
+
+              private fun callInstantWebTranslate(text: String): String? {
+                  return try {
+                      val tl = getLangCode(targetLang)
+                      val encoded = URLEncoder.encode(text, "UTF-8")
+                      val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$tl&dt=t&q=$encoded"
+                      val request = Request.Builder()
+                          .url(url)
+                          .header("User-Agent", "Mozilla/5.0")
+                          .build()
+
+                      httpClient.newCall(request).execute().use { response ->
+                          if (!response.isSuccessful) return null
+                          val bodyStr = response.body?.string() ?: return null
+                          val rootArr = JSONArray(bodyStr)
+                          val segments = rootArr.getJSONArray(0)
+                          val sb = StringBuilder()
+                          for (i in 0 until segments.length()) {
+                              val seg = segments.getJSONArray(i)
+                              if (!seg.isNull(0)) {
+                                  sb.append(seg.getString(0))
+                              }
+                          }
+                          sb.toString().trim().ifEmpty { null }
+                      }
+                  } catch (_: Exception) {
+                      null
+                  }
+              }
+
+              @SuppressLint("ClickableViewAccessibility")
+              private fun showInlineOverlay(text: String, targetRect: Rect, isLoading: Boolean) {
+                  removeInlineOverlay()
 
                   val dp = resources.displayMetrics.density
                   val container = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setPadding((18 * dp).toInt(), (14 * dp).toInt(), (18 * dp).toInt(), (16 * dp).toInt())
+                      setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
                       background = GradientDrawable().apply {
-                          setColor(Color.parseColor("#F20F172A"))
-                          cornerRadius = 20 * dp
-                          setStroke((1.5f * dp).toInt(), Color.parseColor("#4F46E5"))
+                          setColor(Color.parseColor("#F50F172A"))
+                          cornerRadius = 14 * dp
+                          setStroke((1.5f * dp).toInt(), Color.parseColor("#6366F1"))
                       }
+                      elevation = 16f
                   }
 
-                  val header = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      gravity = Gravity.CENTER_VERTICAL
+                  val tvText = TextView(this).apply {
+                      this.text = text
+                      setTextColor(if (isLoading) Color.parseColor("#38BDF8") else Color.WHITE)
+                      textSize = 14.5f
+                      setLineSpacing(4f, 1.12f)
                   }
+                  container.addView(tvText)
 
-                  val title = TextView(this).apply {
-                      this.text = "✨ AI-Mutarzim"
-                      setTextColor(Color.parseColor("#38BDF8"))
-                      textSize = 15f
-                      setTypeface(null, Typeface.BOLD)
-                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                  }
-
-                  val btnCopy = TextView(this).apply {
-                      this.text = "Copy"
-                      setTextColor(Color.parseColor("#CBD5E1"))
-                      textSize = 13f
-                      setPadding((10 * dp).toInt(), (4 * dp).toInt(), (10 * dp).toInt(), (4 * dp).toInt())
-                      setOnClickListener {
+                  // Tap to dismiss, Long-press to copy
+                  container.setOnClickListener { removeInlineOverlay() }
+                  if (!isLoading) {
+                      container.setOnLongClickListener {
                           val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                           clipboard.setPrimaryClip(ClipData.newPlainText("AI-Mutarzim", text))
-                          Toast.makeText(this@MutarzimAccessibilityService, "Copied!", Toast.LENGTH_SHORT).show()
+                          Toast.makeText(this, "Copied!", Toast.LENGTH_SHORT).show()
+                          true
                       }
                   }
 
-                  val btnClose = TextView(this).apply {
-                      this.text = "✕"
-                      setTextColor(Color.parseColor("#F87171"))
-                      textSize = 18f
-                      setTypeface(null, Typeface.BOLD)
-                      setPadding((12 * dp).toInt(), (2 * dp).toInt(), (4 * dp).toInt(), (2 * dp).toInt())
-                      setOnClickListener { removeResultCard() }
-                  }
-
-                  header.addView(title)
-                  header.addView(btnCopy)
-                  header.addView(btnClose)
-                  container.addView(header)
-
-                  val scrollView = ScrollView(this).apply {
-                      layoutParams = LinearLayout.LayoutParams(
-                          LinearLayout.LayoutParams.MATCH_PARENT,
-                          LinearLayout.LayoutParams.WRAP_CONTENT
-                      ).apply {
-                          topMargin = (10 * dp).toInt()
+                  container.setOnTouchListener { _, event ->
+                      if (event.action == MotionEvent.ACTION_OUTSIDE) {
+                          removeInlineOverlay()
+                          true
+                      } else {
+                          false
                       }
                   }
 
-                  val tvResult = TextView(this).apply {
-                      this.text = text
-                      setTextColor(Color.WHITE)
-                      textSize = 15f
-                      setLineSpacing(6f, 1.15f)
+                  val minW = (110 * dp).toInt()
+                  val maxW = (screenWidth * 0.86f).toInt()
+                  val desiredW = if (isLoading) {
+                      WindowManager.LayoutParams.WRAP_CONTENT
+                  } else {
+                      targetRect.width().coerceIn(minW, maxW)
                   }
 
-                  scrollView.addView(tvResult)
-                  container.addView(scrollView)
+                  val overlayX = targetRect.left.coerceIn((16 * dp).toInt(), (screenWidth - minW - (16 * dp).toInt()).coerceAtLeast(16))
+                  val overlayY = targetRect.top.coerceIn((80 * dp).toInt(), screenHeight - (140 * dp).toInt())
 
-                  val cardWidth = (screenWidth * 0.90f).toInt()
                   val params = WindowManager.LayoutParams(
-                      cardWidth,
+                      desiredW,
                       WindowManager.LayoutParams.WRAP_CONTENT,
                       WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                      WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                          WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                          WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                          WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                       PixelFormat.TRANSLUCENT
                   ).apply {
-                      gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                      y = (60 * dp).toInt()
+                      gravity = Gravity.TOP or Gravity.START
+                      x = overlayX
+                      y = overlayY
                   }
 
-                  resultCardView = container
+                  inlineOverlayView = container
                   windowManager.addView(container, params)
               }
 
-              private fun removeResultCard() {
-                  resultCardView?.let {
+              private fun removeInlineOverlay() {
+                  inlineOverlayView?.let {
                       try { windowManager.removeView(it) } catch (_: Exception) {}
                   }
-                  resultCardView = null
+                  inlineOverlayView = null
               }
 
               override fun onDestroy() {
