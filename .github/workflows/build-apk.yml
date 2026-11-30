@@ -65,8 +65,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 6
-                  versionName = "6.0"
+                  versionCode = 7
+                  versionName = "7.0"
               }
 
               buildTypes {
@@ -96,6 +96,7 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
               <string name="app_name">AI-Mutarzim</string>
+              <string name="voice_keyboard_name">AI-Mutarzim Voice</string>
               <string name="accessibility_service_description">Enables AI-Mutarzim floating lens to read and translate on-screen text and photos sentence by sentence.</string>
           </resources>
           EOF
@@ -122,6 +123,12 @@ jobs:
               android:canTakeScreenshot="true"
               android:description="@string/accessibility_service_description"
               android:notificationTimeout="100" />
+          EOF
+
+          cat << 'EOF' > app/src/main/res/xml/method.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <input-method xmlns:android="http://schemas.android.com/apk/res/android"
+              android:settingsActivity="com.aimutarzim.translator.MainActivity" />
           EOF
 
           cat << 'EOF' > app/src/main/res/drawable/ic_launcher_background.xml
@@ -193,6 +200,7 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
               <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
               <application
                   android:allowBackup="true"
@@ -222,6 +230,19 @@ jobs:
                           android:name="android.accessibilityservice"
                           android:resource="@xml/accessibility_service_config" />
                   </service>
+
+                  <service
+                      android:name=".MutarzimVoiceImeService"
+                      android:exported="true"
+                      android:label="@string/voice_keyboard_name"
+                      android:permission="android.permission.BIND_INPUT_METHOD">
+                      <intent-filter>
+                          <action android:name="android.view.InputMethod" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.view.im"
+                          android:resource="@xml/method" />
+                  </service>
               </application>
           </manifest>
           EOF
@@ -238,7 +259,7 @@ jobs:
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:orientation="vertical"
-                  android:padding="24dp">
+                  android:padding="22dp">
 
                   <TextView
                       android:layout_width="wrap_content"
@@ -252,19 +273,19 @@ jobs:
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
                       android:layout_marginTop="4dp"
-                      android:layout_marginBottom="20dp"
-                      android:text="AI Study &amp; Literary Screen Translator"
+                      android:layout_marginBottom="18dp"
+                      android:text="AI Screen Translator &amp; 4-Language Voice Keyboard"
                       android:textColor="#94A3B8"
-                      android:textSize="14sp" />
+                      android:textSize="13sp" />
 
                   <TextView
                       android:id="@+id/tvStatus"
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
-                      android:layout_marginBottom="20dp"
+                      android:layout_marginBottom="18dp"
                       android:background="#1E293B"
                       android:padding="12dp"
-                      android:text="Service Status: Checking..."
+                      android:text="Lens Service: Checking..."
                       android:textColor="#38BDF8"
                       android:textSize="13sp"
                       android:textStyle="bold" />
@@ -292,8 +313,8 @@ jobs:
                   <TextView
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
-                      android:layout_marginTop="18dp"
-                      android:text="Target Language"
+                      android:layout_marginTop="16dp"
+                      android:text="Lens Target Language"
                       android:textColor="#E2E8F0"
                       android:textSize="14sp"
                       android:textStyle="bold" />
@@ -309,8 +330,8 @@ jobs:
                   <TextView
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
-                      android:layout_marginTop="18dp"
-                      android:text="Translation Mode"
+                      android:layout_marginTop="16dp"
+                      android:text="Lens Translation Mode"
                       android:textColor="#E2E8F0"
                       android:textSize="14sp"
                       android:textStyle="bold" />
@@ -326,36 +347,92 @@ jobs:
                   <Button
                       android:id="@+id/btnStart"
                       android:layout_width="match_parent"
-                      android:layout_height="56dp"
-                      android:layout_marginTop="24dp"
+                      android:layout_height="54dp"
+                      android:layout_marginTop="20dp"
                       android:backgroundTint="#4F46E5"
                       android:text="Activate Floating Lens"
                       android:textAllCaps="false"
                       android:textColor="#FFFFFF"
-                      android:textSize="16sp"
+                      android:textSize="15sp"
                       android:textStyle="bold" />
 
                   <Button
                       android:id="@+id/btnStop"
                       android:layout_width="match_parent"
-                      android:layout_height="52dp"
-                      android:layout_marginTop="12dp"
+                      android:layout_height="48dp"
+                      android:layout_marginTop="10dp"
                       android:backgroundTint="#334155"
                       android:text="Hide Floating Lens"
                       android:textAllCaps="false"
                       android:textColor="#F87171"
-                      android:textSize="15sp" />
+                      android:textSize="14sp" />
+
+                  <View
+                      android:layout_width="match_parent"
+                      android:layout_height="1dp"
+                      android:layout_marginTop="22dp"
+                      android:layout_marginBottom="18dp"
+                      android:background="#334155" />
+
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="AI Voice Keyboard (BN / UR / AR / EN)"
+                      android:textColor="#38BDF8"
+                      android:textSize="15sp"
+                      android:textStyle="bold" />
+
+                  <TextView
+                      android:id="@+id/tvMicStatus"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="4dp"
+                      android:text="Mic Permission: Checking..."
+                      android:textColor="#94A3B8"
+                      android:textSize="12sp" />
+
+                  <LinearLayout
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="12dp"
+                      android:orientation="horizontal">
+
+                      <Button
+                          android:id="@+id/btnEnableKeyboard"
+                          android:layout_width="0dp"
+                          android:layout_height="50dp"
+                          android:layout_marginEnd="6dp"
+                          android:layout_weight="1"
+                          android:backgroundTint="#0EA5E9"
+                          android:text="1. Enable Keyboard"
+                          android:textAllCaps="false"
+                          android:textColor="#FFFFFF"
+                          android:textSize="13sp"
+                          android:textStyle="bold" />
+
+                      <Button
+                          android:id="@+id/btnSelectKeyboard"
+                          android:layout_width="0dp"
+                          android:layout_height="50dp"
+                          android:layout_marginStart="6dp"
+                          android:layout_weight="1"
+                          android:backgroundTint="#1E293B"
+                          android:text="2. Select Keyboard"
+                          android:textAllCaps="false"
+                          android:textColor="#E2E8F0"
+                          android:textSize="13sp" />
+                  </LinearLayout>
 
                   <TextView
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
-                      android:layout_marginTop="20dp"
+                      android:layout_marginTop="18dp"
                       android:background="#1E293B"
                       android:lineSpacingExtra="5dp"
-                      android:padding="16dp"
-                      android:text="How to Use:\n1. Select AI Study Mode for sentence-by-sentence original + translation.\n2. Drag &amp; Drop the side icon onto any message, paragraph, or photo area.\n3. Single Tap the side icon to translate the entire screen or full book page.\n4. Tap outside to close, or long-press the translation to copy."
+                      android:padding="14dp"
+                      android:text="How to Use Voice Keyboard:\n1. Tap '1. Enable Keyboard' to grant Mic permission and turn ON 'AI-Mutarzim Voice'.\n2. In WhatsApp or any app, switch to 'AI-Mutarzim Voice' from the keyboard switcher.\n3. Pick output language (Bangla, Urdu, Arabic, or English), tap Mic, speak, and tap Stop to auto-type."
                       android:textColor="#94A3B8"
-                      android:textSize="13sp" />
+                      android:textSize="12.5sp" />
 
               </LinearLayout>
           </ScrollView>
@@ -364,13 +441,18 @@ jobs:
           cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/MainActivity.kt
           package com.aimutarzim.translator
 
+          import android.Manifest
           import android.content.Context
           import android.content.Intent
+          import android.content.pm.PackageManager
           import android.graphics.Color
           import android.os.Bundle
           import android.provider.Settings
+          import android.view.inputmethod.InputMethodManager
           import android.widget.*
+          import androidx.activity.result.contract.ActivityResultContracts
           import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.content.ContextCompat
 
           class MainActivity : AppCompatActivity() {
 
@@ -378,6 +460,7 @@ jobs:
               private lateinit var spinnerLang: Spinner
               private lateinit var spinnerMode: Spinner
               private lateinit var tvStatus: TextView
+              private lateinit var tvMicStatus: TextView
 
               private val languages = arrayOf("Bengali", "English", "Arabic", "Hindi", "Urdu", "Spanish", "French")
               private val modes = arrayOf(
@@ -387,6 +470,18 @@ jobs:
                   "Turbo Basic (Instant Text)"
               )
 
+              private val requestMicPermission = registerForActivityResult(
+                  ActivityResultContracts.RequestPermission()
+              ) { granted ->
+                  updateStatusUI()
+                  if (granted) {
+                      Toast.makeText(this, "Turn ON 'AI-Mutarzim Voice' in Keyboard Settings.", Toast.LENGTH_LONG).show()
+                      startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                  } else {
+                      Toast.makeText(this, "Microphone permission is required for AI Voice Keyboard.", Toast.LENGTH_LONG).show()
+                  }
+              }
+
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   setContentView(R.layout.activity_main)
@@ -395,8 +490,11 @@ jobs:
                   spinnerLang = findViewById(R.id.spinnerLang)
                   spinnerMode = findViewById(R.id.spinnerMode)
                   tvStatus = findViewById(R.id.tvStatus)
+                  tvMicStatus = findViewById(R.id.tvMicStatus)
                   val btnStart = findViewById<Button>(R.id.btnStart)
                   val btnStop = findViewById<Button>(R.id.btnStop)
+                  val btnEnableKeyboard = findViewById<Button>(R.id.btnEnableKeyboard)
+                  val btnSelectKeyboard = findViewById<Button>(R.id.btnSelectKeyboard)
 
                   spinnerLang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, languages)
                   spinnerMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modes)
@@ -406,6 +504,15 @@ jobs:
                   spinnerLang.setSelection(prefs.getInt("lang_idx", 0).coerceIn(0, languages.lastIndex))
                   spinnerMode.setSelection(prefs.getInt("mode_idx", 0).coerceIn(0, modes.lastIndex))
 
+                  fun savePrefs() {
+                      prefs.edit()
+                          .putString("api_key", etApiKey.text.toString().trim())
+                          .putInt("lang_idx", spinnerLang.selectedItemPosition)
+                          .putString("target_lang", spinnerLang.selectedItem.toString())
+                          .putInt("mode_idx", spinnerMode.selectedItemPosition)
+                          .apply()
+                  }
+
                   btnStart.setOnClickListener {
                       val apiKey = etApiKey.text.toString().trim()
                       val modeIdx = spinnerMode.selectedItemPosition
@@ -414,17 +521,12 @@ jobs:
                           return@setOnClickListener
                       }
 
-                      prefs.edit()
-                          .putString("api_key", apiKey)
-                          .putInt("lang_idx", spinnerLang.selectedItemPosition)
-                          .putString("target_lang", spinnerLang.selectedItem.toString())
-                          .putInt("mode_idx", modeIdx)
-                          .putBoolean("lens_enabled", true)
-                          .apply()
+                      savePrefs()
+                      prefs.edit().putBoolean("lens_enabled", true).apply()
 
                       if (MutarzimAccessibilityService.instance != null) {
                           MutarzimAccessibilityService.instance?.reloadConfigAndShow()
-                          Toast.makeText(this, "AI-Mutarzim activated!", Toast.LENGTH_SHORT).show()
+                          Toast.makeText(this, "AI-Mutarzim lens activated!", Toast.LENGTH_SHORT).show()
                           moveTaskToBack(true)
                       } else {
                           Toast.makeText(this, "Enable AI-Mutarzim in Accessibility Settings.", Toast.LENGTH_LONG).show()
@@ -437,6 +539,22 @@ jobs:
                       MutarzimAccessibilityService.instance?.hideFloatingLens()
                       Toast.makeText(this, "Floating lens hidden.", Toast.LENGTH_SHORT).show()
                   }
+
+                  btnEnableKeyboard.setOnClickListener {
+                      savePrefs()
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                          requestMicPermission.launch(Manifest.permission.RECORD_AUDIO)
+                      } else {
+                          Toast.makeText(this, "Turn ON 'AI-Mutarzim Voice' in settings.", Toast.LENGTH_LONG).show()
+                          startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                      }
+                  }
+
+                  btnSelectKeyboard.setOnClickListener {
+                      savePrefs()
+                      val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                      imm.showInputMethodPicker()
+                  }
               }
 
               override fun onResume() {
@@ -446,12 +564,493 @@ jobs:
 
               private fun updateStatusUI() {
                   if (MutarzimAccessibilityService.instance != null) {
-                      tvStatus.text = "Service Status: Active (Ready)"
+                      tvStatus.text = "Lens Service: Active (Ready)"
                       tvStatus.setTextColor(Color.parseColor("#4ADE80"))
                   } else {
-                      tvStatus.text = "Service Status: Permission Required (Tap Activate)"
+                      tvStatus.text = "Lens Service: Permission Required (Tap Activate)"
                       tvStatus.setTextColor(Color.parseColor("#FBBF24"))
                   }
+
+                  val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                  if (hasMic) {
+                      tvMicStatus.text = "Mic Permission: Granted (Ready)"
+                      tvMicStatus.setTextColor(Color.parseColor("#4ADE80"))
+                  } else {
+                      tvMicStatus.text = "Mic Permission: Required (Tap Enable Keyboard)"
+                      tvMicStatus.setTextColor(Color.parseColor("#FBBF24"))
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/MutarzimVoiceImeService.kt
+          package com.aimutarzim.translator
+
+          import android.Manifest
+          import android.content.Context
+          import android.content.pm.PackageManager
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.inputmethodservice.InputMethodService
+          import android.media.MediaRecorder
+          import android.os.Build
+          import android.util.Base64
+          import android.view.Gravity
+          import android.view.KeyEvent
+          import android.view.View
+          import android.view.inputmethod.EditorInfo
+          import android.view.inputmethod.InputMethodManager
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.core.content.ContextCompat
+          import kotlinx.coroutines.*
+          import okhttp3.MediaType.Companion.toMediaType
+          import okhttp3.OkHttpClient
+          import okhttp3.Request
+          import okhttp3.RequestBody.Companion.toRequestBody
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.io.File
+          import java.util.concurrent.TimeUnit
+
+          class MutarzimVoiceImeService : InputMethodService() {
+
+              private val voiceLanguages = listOf("Bengali", "Urdu", "Arabic", "English")
+              private val langShortLabels = listOf("Bangla", "Urdu", "Arabic", "English")
+              private var selectedLangIdx = 0
+
+              private var isRecording = false
+              private var isProcessing = false
+              private var mediaRecorder: MediaRecorder? = null
+              private var audioFile: File? = null
+
+              private var tvStatus: TextView? = null
+              private var btnMic: TextView? = null
+              private val langButtons = mutableListOf<TextView>()
+              private var discoveredModels: List<String> = emptyList()
+
+              private val imeScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+              private val httpClient = OkHttpClient.Builder()
+                  .connectTimeout(10, TimeUnit.SECONDS)
+                  .readTimeout(28, TimeUnit.SECONDS)
+                  .build()
+
+              override fun onCreateInputView(): View {
+                  val dp = resources.displayMetrics.density
+                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                  selectedLangIdx = prefs.getInt("voice_lang_idx", 0).coerceIn(0, voiceLanguages.lastIndex)
+
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundColor(Color.parseColor("#0F172A"))
+                      setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt())
+                  }
+
+                  // Top Row: 4 Languages + Keyboard Switcher
+                  val topRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                  }
+
+                  langButtons.clear()
+                  for (i in langShortLabels.indices) {
+                      val btn = TextView(this).apply {
+                          text = langShortLabels[i]
+                          textSize = 12.5f
+                          gravity = Gravity.CENTER
+                          setTypeface(null, Typeface.BOLD)
+                          setPadding((6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt())
+                          layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                              marginEnd = (6 * dp).toInt()
+                          }
+                          setOnClickListener {
+                              if (!isRecording && !isProcessing) {
+                                  selectedLangIdx = i
+                                  prefs.edit().putInt("voice_lang_idx", i).apply()
+                                  updateLangButtonsUI(dp)
+                                  tvStatus?.text = "Ready • Output: ${langShortLabels[selectedLangIdx]}"
+                              }
+                          }
+                      }
+                      langButtons.add(btn)
+                      topRow.addView(btn)
+                  }
+
+                  val btnSwitch = TextView(this).apply {
+                      text = "🌐"
+                      textSize = 16f
+                      gravity = Gravity.CENTER
+                      setTextColor(Color.WHITE)
+                      setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+                      background = GradientDrawable().apply {
+                          setColor(Color.parseColor("#334155"))
+                          cornerRadius = 10 * dp
+                      }
+                      setOnClickListener {
+                          val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                          imm.showInputMethodPicker()
+                      }
+                  }
+                  topRow.addView(btnSwitch)
+                  root.addView(topRow)
+
+                  // Status Text
+                  val statusView = TextView(this).apply {
+                      text = "Ready • Output: ${langShortLabels[selectedLangIdx]}"
+                      textSize = 12.5f
+                      setTextColor(Color.parseColor("#94A3B8"))
+                      gravity = Gravity.CENTER
+                      setPadding(0, (12 * dp).toInt(), 0, (10 * dp).toInt())
+                  }
+                  tvStatus = statusView
+                  root.addView(statusView)
+
+                  // Center Big Mic Button
+                  val micView = TextView(this).apply {
+                      text = "🎤  Tap to Speak"
+                      textSize = 17f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(Color.WHITE)
+                      gravity = Gravity.CENTER
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          (64 * dp).toInt()
+                      ).apply {
+                          leftMargin = (14 * dp).toInt()
+                          rightMargin = (14 * dp).toInt()
+                      }
+                      setOnClickListener { toggleRecording(dp) }
+                  }
+                  btnMic = micView
+                  root.addView(micView)
+
+                  // Bottom Utility Row: Space, Backspace, Send/Enter
+                  val bottomRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT
+                      ).apply {
+                          topMargin = (14 * dp).toInt()
+                      }
+                  }
+
+                  fun makeActionBtn(label: String, weight: Float, bgHex: String, textHex: String, onClick: () -> Unit): TextView {
+                      return TextView(this).apply {
+                          text = label
+                          textSize = 14f
+                          setTypeface(null, Typeface.BOLD)
+                          setTextColor(Color.parseColor(textHex))
+                          gravity = Gravity.CENTER
+                          setPadding(0, (11 * dp).toInt(), 0, (11 * dp).toInt())
+                          background = GradientDrawable().apply {
+                              setColor(Color.parseColor(bgHex))
+                              cornerRadius = 10 * dp
+                          }
+                          layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight).apply {
+                              marginStart = (4 * dp).toInt()
+                              marginEnd = (4 * dp).toInt()
+                          }
+                          setOnClickListener { onClick() }
+                      }
+                  }
+
+                  bottomRow.addView(makeActionBtn("Space", 1.6f, "#1E293B", "#E2E8F0") {
+                      currentInputConnection?.commitText(" ", 1)
+                  })
+
+                  bottomRow.addView(makeActionBtn("⌫ Delete", 1.1f, "#1E293B", "#F87171") {
+                      currentInputConnection?.deleteSurroundingText(1, 0)
+                  })
+
+                  bottomRow.addView(makeActionBtn("↵ Send", 1.1f, "#4F46E5", "#FFFFFF") {
+                      val ic = currentInputConnection ?: return@makeActionBtn
+                      val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
+                      if (action == EditorInfo.IME_ACTION_SEND || action == EditorInfo.IME_ACTION_SEARCH || action == EditorInfo.IME_ACTION_GO) {
+                          ic.performEditorAction(action)
+                      } else {
+                          ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+                          ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+                      }
+                  })
+
+                  root.addView(bottomRow)
+
+                  updateLangButtonsUI(dp)
+                  updateMicButtonUI(dp)
+                  return root
+              }
+
+              private fun updateLangButtonsUI(dp: Float) {
+                  for (i in langButtons.indices) {
+                      val selected = (i == selectedLangIdx)
+                      langButtons[i].apply {
+                          setTextColor(if (selected) Color.WHITE else Color.parseColor("#94A3B8"))
+                          background = GradientDrawable().apply {
+                              setColor(if (selected) Color.parseColor("#4F46E5") else Color.parseColor("#1E293B"))
+                              cornerRadius = 10 * dp
+                              if (selected) setStroke((1.5f * dp).toInt(), Color.parseColor("#38BDF8"))
+                          }
+                      }
+                  }
+              }
+
+              private fun updateMicButtonUI(dp: Float) {
+                  val mic = btnMic ?: return
+                  when {
+                      isRecording -> {
+                          mic.text = "⏹  Listening... Tap to Stop"
+                          mic.background = GradientDrawable().apply {
+                              setColor(Color.parseColor("#DC2626"))
+                              cornerRadius = 32 * dp
+                              setStroke((2 * dp).toInt(), Color.parseColor("#FCA5A5"))
+                          }
+                      }
+                      isProcessing -> {
+                          mic.text = "✨  AI Writing..."
+                          mic.background = GradientDrawable().apply {
+                              setColor(Color.parseColor("#334155"))
+                              cornerRadius = 32 * dp
+                          }
+                      }
+                      else -> {
+                          mic.text = "🎤  Tap to Speak (${langShortLabels[selectedLangIdx]})"
+                          mic.background = GradientDrawable(
+                              GradientDrawable.Orientation.LEFT_RIGHT,
+                              intArrayOf(Color.parseColor("#4F46E5"), Color.parseColor("#7C3AED"))
+                          ).apply {
+                              cornerRadius = 32 * dp
+                              setStroke((1.5f * dp).toInt(), Color.parseColor("#38BDF8"))
+                          }
+                      }
+                  }
+              }
+
+              private fun toggleRecording(dp: Float) {
+                  if (isProcessing) return
+
+                  if (!isRecording) {
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                          Toast.makeText(this, "Open AI-Mutarzim app and tap '1. Enable Keyboard' to grant Mic permission.", Toast.LENGTH_LONG).show()
+                          return
+                      }
+                      val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                      val apiKey = prefs.getString("api_key", "") ?: ""
+                      if (apiKey.isEmpty()) {
+                          Toast.makeText(this, "Please set your Gemini API Key in AI-Mutarzim app.", Toast.LENGTH_LONG).show()
+                          return
+                      }
+                      startAudioRecording(dp)
+                  } else {
+                      stopAndTranscribe(dp)
+                  }
+              }
+
+              private fun startAudioRecording(dp: Float) {
+                  try {
+                      val outFile = File(cacheDir, "mutarzim_voice.m4a")
+                      if (outFile.exists()) outFile.delete()
+                      audioFile = outFile
+
+                      val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                          MediaRecorder(this)
+                      } else {
+                          @Suppress("DEPRECATION")
+                          MediaRecorder()
+                      }
+
+                      mr.setAudioSource(MediaRecorder.AudioSource.MIC)
+                      mr.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                      mr.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                      mr.setAudioSamplingRate(16000)
+                      mr.setAudioEncodingBitRate(64000)
+                      mr.setOutputFile(outFile.absolutePath)
+                      mr.prepare()
+                      mr.start()
+
+                      mediaRecorder = mr
+                      isRecording = true
+                      tvStatus?.text = "Speak now (any language) → Types in ${langShortLabels[selectedLangIdx]}"
+                      tvStatus?.setTextColor(Color.parseColor("#F87171"))
+                      updateMicButtonUI(dp)
+                  } catch (e: Exception) {
+                      cleanupRecorder()
+                      isRecording = false
+                      tvStatus?.text = "Mic error: ${e.localizedMessage}"
+                      updateMicButtonUI(dp)
+                  }
+              }
+
+              private fun stopAndTranscribe(dp: Float) {
+                  try {
+                      mediaRecorder?.stop()
+                  } catch (_: Exception) {}
+                  cleanupRecorder()
+                  isRecording = false
+
+                  val file = audioFile
+                  if (file == null || !file.exists() || file.length() < 800) {
+                      tvStatus?.text = "Too short. Tap Mic and speak clearly."
+                      tvStatus?.setTextColor(Color.parseColor("#94A3B8"))
+                      updateMicButtonUI(dp)
+                      return
+                  }
+
+                  isProcessing = true
+                  tvStatus?.text = "Processing with Gemini AI..."
+                  tvStatus?.setTextColor(Color.parseColor("#38BDF8"))
+                  updateMicButtonUI(dp)
+
+                  val targetLang = voiceLanguages[selectedLangIdx]
+                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                  val apiKey = prefs.getString("api_key", "") ?: ""
+
+                  imeScope.launch {
+                      val (resultText, modelUsed, err) = withContext(Dispatchers.IO) {
+                          sendAudioToGemini(file, targetLang, apiKey)
+                      }
+                      file.delete()
+                      isProcessing = false
+                      updateMicButtonUI(dp)
+
+                      if (resultText != null && resultText.isNotBlank()) {
+                          currentInputConnection?.commitText("$resultText ", 1)
+                          tvStatus?.text = "✨ $modelUsed • Output: ${langShortLabels[selectedLangIdx]}"
+                          tvStatus?.setTextColor(Color.parseColor("#4ADE80"))
+                      } else {
+                          tvStatus?.text = "Error: $err"
+                          tvStatus?.setTextColor(Color.parseColor("#F87171"))
+                      }
+                  }
+              }
+
+              private fun sendAudioToGemini(file: File, targetLang: String, apiKey: String): Triple<String?, String, String> {
+                  val base64Audio = try {
+                      Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+                  } catch (e: Exception) {
+                      return Triple(null, "", "Audio read failed")
+                  }
+
+                  val prompt = """
+                      Listen to this voice recording carefully.
+                      Output the spoken message in natural, perfectly spelled, properly punctuated $targetLang.
+                      Rules:
+                      - If the speaker is already speaking $targetLang, transcribe it cleanly with accurate spelling, grammar, and punctuation (including Islamic/literary terms if used).
+                      - If the speaker is speaking a different language (e.g., Bengali, Urdu, Arabic, or English), translate it smoothly and naturally into $targetLang.
+                      - Output ONLY the final text ready to be typed. No intro, no labels, no quotes, no explanations.
+                      - If there is only silence or noise, return an empty string.
+                  """.trimIndent()
+
+                  val candidateModels = mutableListOf(
+                      "gemini-3.5-flash-lite",
+                      "gemini-3.8-flash",
+                      "gemini-3.5-flash"
+                  )
+                  for (m in discoveredModels) {
+                      if (m !in candidateModels) candidateModels.add(m)
+                  }
+
+                  fun tryModels(models: List<String>): Triple<String?, String, String> {
+                      var lastErr = "Server busy. Try again."
+                      for (model in models) {
+                          try {
+                              val requestJson = JSONObject().apply {
+                                  put("contents", JSONArray().apply {
+                                      put(JSONObject().apply {
+                                          put("parts", JSONArray().apply {
+                                              put(JSONObject().put("text", prompt))
+                                              put(JSONObject().put("inline_data", JSONObject().apply {
+                                                  put("mime_type", "audio/mp4")
+                                                  put("data", base64Audio)
+                                              }))
+                                          })
+                                      })
+                                  })
+                                  put("generationConfig", JSONObject().apply {
+                                      put("temperature", 0.2)
+                                  })
+                              }
+
+                              val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
+                              val body = requestJson.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                              val request = Request.Builder().url(url).post(body).build()
+
+                              httpClient.newCall(request).execute().use { response ->
+                                  val respStr = response.body?.string() ?: ""
+                                  if (response.isSuccessful) {
+                                      val json = JSONObject(respStr)
+                                      val out = json.getJSONArray("candidates")
+                                          .getJSONObject(0)
+                                          .getJSONObject("content")
+                                          .getJSONArray("parts")
+                                          .getJSONObject(0)
+                                          .getString("text")
+                                          .trim()
+                                      return Triple(out, model, "")
+                                  } else {
+                                      lastErr = try {
+                                          JSONObject(respStr).getJSONObject("error").getString("message")
+                                      } catch (_: Exception) {
+                                          "HTTP ${response.code}"
+                                      }
+                                  }
+                              }
+                          } catch (e: Exception) {
+                              lastErr = e.localizedMessage ?: "Network error"
+                          }
+                      }
+                      return Triple(null, "", lastErr)
+                  }
+
+                  val res1 = tryModels(candidateModels)
+                  if (res1.first != null) return res1
+
+                  // Auto-discover active models if needed
+                  val fresh = discoverModels(apiKey).filter { it !in candidateModels }
+                  if (fresh.isNotEmpty()) {
+                      return tryModels(fresh.take(3))
+                  }
+                  return res1
+              }
+
+              private fun discoverModels(apiKey: String): List<String> {
+                  return try {
+                      val url = "https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey"
+                      val request = Request.Builder().url(url).get().build()
+                      httpClient.newCall(request).execute().use { response ->
+                          if (!response.isSuccessful) return emptyList()
+                          val json = JSONObject(response.body?.string() ?: return emptyList())
+                          val arr = json.optJSONArray("models") ?: return emptyList()
+                          val flash = mutableListOf<String>()
+                          for (i in 0 until arr.length()) {
+                              val obj = arr.getJSONObject(i)
+                              val name = obj.optString("name", "").removePrefix("models/")
+                              val methods = obj.optJSONArray("supportedGenerationMethods")?.toString() ?: ""
+                              if (methods.contains("generateContent") && name.contains("gemini") && name.contains("flash")) {
+                                  flash.add(name)
+                              }
+                          }
+                          flash.sortDescending()
+                          discoveredModels = flash
+                          flash
+                      }
+                  } catch (_: Exception) {
+                      emptyList()
+                  }
+              }
+
+              private fun cleanupRecorder() {
+                  try { mediaRecorder?.release() } catch (_: Exception) {}
+                  mediaRecorder = null
+              }
+
+              override fun onDestroy() {
+                  super.onDestroy()
+                  cleanupRecorder()
+                  imeScope.cancel()
               }
           }
           EOF
