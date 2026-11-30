@@ -71,8 +71,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 8
-                  versionName = "8.0"
+                  versionCode = 9
+                  versionName = "9.0"
               }
 
               buildTypes {
@@ -143,6 +143,61 @@ jobs:
               <external-files-path name="updates" path="." />
               <cache-path name="cache_updates" path="." />
           </paths>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_mic_modern.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#FFFFFFFF"
+                  android:pathData="M12,14c1.66,0 3,-1.34 3,-3V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6C9,12.66 10.34,14 12,14z" />
+              <path
+                  android:fillColor="#FFFFFFFF"
+                  android:pathData="M17,11c0,2.76 -2.24,5 -5,5s-5,-2.24 -5,-5H5c0,3.53 2.61,6.43 6,6.92V21h2v-3.08c3.39,-0.49 6,-3.39 6,-6.92H17z" />
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_stop_modern.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#FFFFFFFF"
+                  android:pathData="M6,6h12v12H6z" />
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_keyboard_modern.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#FFE2E8F0"
+                  android:pathData="M20,5H4c-1.1,0 -1.99,0.9 -1.99,2L2,17c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V7C22,5.9 21.1,5 20,5zM11,8h2v2h-2V8zM11,11h2v2h-2V11zM8,8h2v2H8V8zM8,11h2v2H8V11zM5,11h2v2H5V11zM5,8h2v2H5V8zM16,17H8v-2h8V17zM16,13h-2v-2h2V13zM16,10h-2V8h2V10zM19,13h-2v-2h2V13zM19,10h-2V8h2V10z" />
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_globe_modern.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#FFE2E8F0"
+                  android:pathData="M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM18.92,8h-2.95c-0.32,-1.25 -0.78,-2.45 -1.38,-3.56 1.84,0.63 3.37,1.91 4.33,3.56zM12,4.04c0.83,1.2 1.48,2.53 1.91,3.96h-3.82C10.52,6.57 11.17,5.24 12,4.04zM4.26,14C4.1,13.36 4,12.69 4,12s0.1,-1.36 0.26,-2h3.38c-0.08,0.66 -0.14,1.32 -0.14,2 0,0.68 0.06,1.34 0.14,2H4.26zM5.08,16h2.95c0.32,1.25 0.78,2.45 1.38,3.56 -1.84,-0.63 -3.37,-1.9 -4.33,-3.56zM8.03,8H5.08c0.96,-1.66 2.49,-2.93 4.33,-3.56C8.81,5.55 8.35,6.75 8.03,8zM12,19.96c-0.83,-1.2 -1.48,-2.53 -1.91,-3.96h3.82C13.48,17.43 12.83,18.76 12,19.96zM14.34,14H9.66c-0.09,-0.66 -0.16,-1.32 -0.16,-2 0,-0.68 0.07,-1.35 0.16,-2h4.68c0.09,0.65 0.16,1.32 0.16,2 0,0.68 -0.07,1.34 -0.16,2zM14.59,19.56c0.6,-1.11 1.06,-2.31 1.38,-3.56h2.95c-0.96,1.65 -2.49,2.93 -4.33,3.56zM16.36,14c0.08,-0.66 0.14,-1.32 0.14,-2 0,-0.68 -0.06,-1.34 -0.14,-2h3.38c0.16,0.64 0.26,1.31 0.26,2s-0.1,1.36 -0.26,2h-3.38z" />
+          </vector>
           EOF
 
           cat << 'EOF' > app/src/main/res/drawable/ic_launcher_background.xml
@@ -310,7 +365,7 @@ jobs:
                           android:paddingTop="4dp"
                           android:paddingRight="10dp"
                           android:paddingBottom="4dp"
-                          android:text="v8.0"
+                          android:text="v9.0"
                           android:textColor="#38BDF8"
                           android:textSize="12sp"
                           android:textStyle="bold" />
@@ -513,7 +568,7 @@ jobs:
                       android:background="#1E293B"
                       android:lineSpacingExtra="5dp"
                       android:padding="14dp"
-                      android:text="How to Use:\n1. Tap the floating search icon to enter Live Highlight Mode.\n2. Drag across any exact text or photo area to highlight it live, then release to translate.\n3. The translation panel stays open on the bottom 2/3 of your screen until you tap ✕.\n4. Drag the search icon along the screen edge to reposition it."
+                      android:text="How to Use:\n1. Tap the floating search icon to enter exact Live Highlight Mode.\n2. Drag across any text or photo to highlight, then release to translate.\n3. Urdu &amp; Arabic automatically include English pronunciation before meaning.\n4. Translation stays open on the bottom 2/3 screen until you tap ✕."
                       android:textColor="#94A3B8"
                       android:textSize="12.5sp" />
 
@@ -672,15 +727,14 @@ jobs:
                       checkForGitHubUpdate(manual = true)
                   }
 
-                  // Silent auto-check on launch
                   checkForGitHubUpdate(manual = false)
               }
 
               private fun getCurrentVersionName(): String {
                   return try {
-                      packageManager.getPackageInfo(packageName, 0).versionName ?: "8.0"
+                      packageManager.getPackageInfo(packageName, 0).versionName ?: "9.0"
                   } catch (_: Exception) {
-                      "8.0"
+                      "9.0"
                   }
               }
 
@@ -872,6 +926,7 @@ jobs:
           import android.view.View
           import android.view.inputmethod.EditorInfo
           import android.view.inputmethod.InputMethodManager
+          import android.widget.ImageView
           import android.widget.LinearLayout
           import android.widget.TextView
           import android.widget.Toast
@@ -889,7 +944,7 @@ jobs:
           class MutarzimVoiceImeService : InputMethodService() {
 
               private val voiceLanguages = listOf("Bengali", "Urdu", "Arabic", "English")
-              private val langShortLabels = listOf("Bangla", "Urdu", "Arabic", "English")
+              private val langCodes = listOf("BN", "UR", "AR", "EN")
               private var selectedLangIdx = 0
               private var isAltPage = false
               private var showKeys = true
@@ -899,8 +954,7 @@ jobs:
               private var mediaRecorder: MediaRecorder? = null
               private var audioFile: File? = null
 
-              private var tvStatus: TextView? = null
-              private var btnMic: TextView? = null
+              private var btnMic: ImageView? = null
               private var keysContainer: LinearLayout? = null
               private val langButtons = mutableListOf<TextView>()
               private var discoveredModels: List<String> = emptyList()
@@ -919,25 +973,32 @@ jobs:
                   val root = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       setBackgroundColor(Color.parseColor("#0F172A"))
-                      setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (10 * dp).toInt())
+                      setPadding((8 * dp).toInt(), (7 * dp).toInt(), (8 * dp).toInt(), (9 * dp).toInt())
                   }
 
-                  // Top Row: 4 Languages + Keys Toggle + Switcher
+                  // Single Compact Top Toolbar: BN | UR | AR | EN | [Modern Mic] | [Keys] | [Globe]
                   val topRow = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT
+                      ).apply {
+                          bottomMargin = (7 * dp).toInt()
+                      }
                   }
 
+                  val barHeight = (36 * dp).toInt()
+
                   langButtons.clear()
-                  for (i in langShortLabels.indices) {
+                  for (i in langCodes.indices) {
                       val btn = TextView(this).apply {
-                          text = langShortLabels[i]
-                          textSize = 12f
+                          text = langCodes[i]
+                          textSize = 12.5f
                           gravity = Gravity.CENTER
                           setTypeface(null, Typeface.BOLD)
-                          setPadding((4 * dp).toInt(), (7 * dp).toInt(), (4 * dp).toInt(), (7 * dp).toInt())
-                          layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                              marginEnd = (4 * dp).toInt()
+                          layoutParams = LinearLayout.LayoutParams(0, barHeight, 1f).apply {
+                              marginEnd = (5 * dp).toInt()
                           }
                           setOnClickListener {
                               if (!isRecording && !isProcessing) {
@@ -946,7 +1007,6 @@ jobs:
                                   prefs.edit().putInt("voice_lang_idx", i).apply()
                                   updateLangButtonsUI(dp)
                                   rebuildKeyGrid(dp)
-                                  tvStatus?.text = "Ready • ${langShortLabels[selectedLangIdx]}"
                               }
                           }
                       }
@@ -954,18 +1014,32 @@ jobs:
                       topRow.addView(btn)
                   }
 
-                  val btnToggleKeys = TextView(this).apply {
-                      text = "⌨"
-                      textSize = 15f
-                      gravity = Gravity.CENTER
-                      setTextColor(Color.WHITE)
-                      setPadding((8 * dp).toInt(), (5 * dp).toInt(), (8 * dp).toInt(), (5 * dp).toInt())
-                      layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                          marginEnd = (4 * dp).toInt()
+                  // Modern Vector Mic Icon Button
+                  val micBtn = ImageView(this).apply {
+                      setImageResource(R.drawable.ic_mic_modern)
+                      scaleType = ImageView.ScaleType.CENTER_INSIDE
+                      val pad = (7 * dp).toInt()
+                      setPadding(pad, pad, pad, pad)
+                      layoutParams = LinearLayout.LayoutParams((44 * dp).toInt(), barHeight).apply {
+                          marginEnd = (5 * dp).toInt()
+                      }
+                      setOnClickListener { toggleRecording(dp) }
+                  }
+                  btnMic = micBtn
+                  topRow.addView(micBtn)
+
+                  // Modern Keyboard Toggle Icon
+                  val btnToggleKeys = ImageView(this).apply {
+                      setImageResource(R.drawable.ic_keyboard_modern)
+                      scaleType = ImageView.ScaleType.CENTER_INSIDE
+                      val pad = (7 * dp).toInt()
+                      setPadding(pad, pad, pad, pad)
+                      layoutParams = LinearLayout.LayoutParams((38 * dp).toInt(), barHeight).apply {
+                          marginEnd = (5 * dp).toInt()
                       }
                       background = GradientDrawable().apply {
-                          setColor(Color.parseColor("#334155"))
-                          cornerRadius = 8 * dp
+                          setColor(Color.parseColor("#1E293B"))
+                          cornerRadius = 9 * dp
                       }
                       setOnClickListener {
                           showKeys = !showKeys
@@ -974,15 +1048,16 @@ jobs:
                   }
                   topRow.addView(btnToggleKeys)
 
-                  val btnSwitch = TextView(this).apply {
-                      text = "🌐"
-                      textSize = 15f
-                      gravity = Gravity.CENTER
-                      setTextColor(Color.WHITE)
-                      setPadding((8 * dp).toInt(), (5 * dp).toInt(), (8 * dp).toInt(), (5 * dp).toInt())
+                  // Modern Globe Switcher Icon
+                  val btnSwitch = ImageView(this).apply {
+                      setImageResource(R.drawable.ic_globe_modern)
+                      scaleType = ImageView.ScaleType.CENTER_INSIDE
+                      val pad = (7 * dp).toInt()
+                      setPadding(pad, pad, pad, pad)
+                      layoutParams = LinearLayout.LayoutParams((38 * dp).toInt(), barHeight)
                       background = GradientDrawable().apply {
-                          setColor(Color.parseColor("#334155"))
-                          cornerRadius = 8 * dp
+                          setColor(Color.parseColor("#1E293B"))
+                          cornerRadius = 9 * dp
                       }
                       setOnClickListener {
                           val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -991,44 +1066,6 @@ jobs:
                   }
                   topRow.addView(btnSwitch)
                   root.addView(topRow)
-
-                  // Voice Bar + Status
-                  val voiceRow = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      gravity = Gravity.CENTER_VERTICAL
-                      layoutParams = LinearLayout.LayoutParams(
-                          LinearLayout.LayoutParams.MATCH_PARENT,
-                          LinearLayout.LayoutParams.WRAP_CONTENT
-                      ).apply {
-                          topMargin = (7 * dp).toInt()
-                          bottomMargin = (6 * dp).toInt()
-                      }
-                  }
-
-                  val micView = TextView(this).apply {
-                      text = "🎤 Tap to Speak"
-                      textSize = 14f
-                      setTypeface(null, Typeface.BOLD)
-                      setTextColor(Color.WHITE)
-                      gravity = Gravity.CENTER
-                      layoutParams = LinearLayout.LayoutParams(0, (42 * dp).toInt(), 1.3f).apply {
-                          marginEnd = (8 * dp).toInt()
-                      }
-                      setOnClickListener { toggleRecording(dp) }
-                  }
-                  btnMic = micView
-                  voiceRow.addView(micView)
-
-                  val statusView = TextView(this).apply {
-                      text = "Ready • ${langShortLabels[selectedLangIdx]}"
-                      textSize = 11.5f
-                      setTextColor(Color.parseColor("#94A3B8"))
-                      gravity = Gravity.CENTER_VERTICAL or Gravity.END
-                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                  }
-                  tvStatus = statusView
-                  voiceRow.addView(statusView)
-                  root.addView(voiceRow)
 
                   // Dynamic 4-Language Keys Grid
                   val grid = LinearLayout(this).apply {
@@ -1047,7 +1084,6 @@ jobs:
               private fun getKeyRows(): List<List<String>> {
                   return when (selectedLangIdx) {
                       0 -> if (!isAltPage) {
-                          // Bangla Page 1 (Consonants + Common Kars)
                           listOf(
                               listOf("ক", "খ", "গ", "ঘ", "চ", "ছ", "জ", "ঝ", "ট", "ঠ"),
                               listOf("ড", "ঢ", "ণ", "ত", "থ", "দ", "ধ", "ন", "প", "ফ"),
@@ -1055,7 +1091,6 @@ jobs:
                               listOf("া", "ি", "ী", "ু", "ূ", "ে", "ৈ", "ো", "্", "ং")
                           )
                       } else {
-                          // Bangla Page 2 (Vowels, Extra Consonants, Digits, Punctuation)
                           listOf(
                               listOf("অ", "আ", "ই", "ঈ", "উ", "ঊ", "এ", "ঐ", "ও", "ঔ"),
                               listOf("ঙ", "ঞ", "ষ", "ড়", "ঢ়", "ৎ", "ঃ", "ঁ", "ৃ", "ৌ"),
@@ -1064,7 +1099,6 @@ jobs:
                           )
                       }
                       1 -> if (!isAltPage) {
-                          // Urdu Page 1
                           listOf(
                               listOf("ق", "و", "ع", "ر", "ت", "ے", "ء", "ی", "ہ", "پ"),
                               listOf("ا", "س", "د", "ف", "گ", "ح", "ج", "ک", "ل", "م"),
@@ -1072,7 +1106,6 @@ jobs:
                               listOf("ٹ", "ڈ", "ڑ", "ذ", "ص", "ظ", "ث", "ژ", "ں", "۔")
                           )
                       } else {
-                          // Urdu Page 2
                           listOf(
                               listOf("آ", "أ", "إ", "ئ", "ؤ", "ۃ", "ۂ", "ٰ", "َ", "ِ"),
                               listOf("ُ", "ّ", "ْ", "ً", "ٍ", "ٌ", "،", "؟", "!", "؛"),
@@ -1081,7 +1114,6 @@ jobs:
                           )
                       }
                       2 -> if (!isAltPage) {
-                          // Arabic Page 1
                           listOf(
                               listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح"),
                               listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك"),
@@ -1089,7 +1121,6 @@ jobs:
                               listOf("ج", "د", "ذ", "ط", "أ", "إ", "آ", "؟", "،", ".")
                           )
                       } else {
-                          // Arabic Page 2 (Harakat + Numerals)
                           listOf(
                               listOf("َ", "ِ", "ُ", "ً", "ٍ", "ٌ", "ّ", "ْ", "ٰ", "ـ"),
                               listOf("١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "٠"),
@@ -1098,14 +1129,12 @@ jobs:
                           )
                       }
                       else -> if (!isAltPage) {
-                          // English Lowercase
                           listOf(
                               listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
                               listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
                               listOf("z", "x", "c", "v", "b", "n", "m", ",", ".")
                           )
                       } else {
-                          // English Uppercase + Numbers
                           listOf(
                               listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
                               listOf("Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"),
@@ -1156,7 +1185,6 @@ jobs:
                       container.addView(rowLayout)
                   }
 
-                  // Bottom Control Row: Alt/Shift, Space, Backspace, Send
                   val bottomRow = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
@@ -1222,7 +1250,7 @@ jobs:
                           setTextColor(if (selected) Color.WHITE else Color.parseColor("#94A3B8"))
                           background = GradientDrawable().apply {
                               setColor(if (selected) Color.parseColor("#4F46E5") else Color.parseColor("#1E293B"))
-                              cornerRadius = 8 * dp
+                              cornerRadius = 9 * dp
                               if (selected) setStroke((1.5f * dp).toInt(), Color.parseColor("#38BDF8"))
                           }
                       }
@@ -1233,27 +1261,31 @@ jobs:
                   val mic = btnMic ?: return
                   when {
                       isRecording -> {
-                          mic.text = "⏹ Tap to Stop"
+                          mic.setImageResource(R.drawable.ic_stop_modern)
+                          mic.alpha = 1.0f
                           mic.background = GradientDrawable().apply {
                               setColor(Color.parseColor("#DC2626"))
-                              cornerRadius = 21 * dp
+                              cornerRadius = 18 * dp
                               setStroke((1.5f * dp).toInt(), Color.parseColor("#FCA5A5"))
                           }
                       }
                       isProcessing -> {
-                          mic.text = "Writing..."
+                          mic.setImageResource(R.drawable.ic_mic_modern)
+                          mic.alpha = 0.55f
                           mic.background = GradientDrawable().apply {
                               setColor(Color.parseColor("#334155"))
-                              cornerRadius = 21 * dp
+                              cornerRadius = 18 * dp
+                              setStroke((1.5f * dp).toInt(), Color.parseColor("#38BDF8"))
                           }
                       }
                       else -> {
-                          mic.text = "🎤 Speak (${langShortLabels[selectedLangIdx]})"
+                          mic.setImageResource(R.drawable.ic_mic_modern)
+                          mic.alpha = 1.0f
                           mic.background = GradientDrawable(
                               GradientDrawable.Orientation.LEFT_RIGHT,
                               intArrayOf(Color.parseColor("#4F46E5"), Color.parseColor("#7C3AED"))
                           ).apply {
-                              cornerRadius = 21 * dp
+                              cornerRadius = 18 * dp
                               setStroke((1.2f * dp).toInt(), Color.parseColor("#38BDF8"))
                           }
                       }
@@ -1265,7 +1297,7 @@ jobs:
 
                   if (!isRecording) {
                       if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                          Toast.makeText(this, "Open Mutarzim app and tap '1. Enable Keyboard' to grant Mic permission.", Toast.LENGTH_LONG).show()
+                          Toast.makeText(this, "Grant Mic permission in Mutarzim app.", Toast.LENGTH_LONG).show()
                           return
                       }
                       val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
@@ -1304,14 +1336,12 @@ jobs:
 
                       mediaRecorder = mr
                       isRecording = true
-                      tvStatus?.text = "Listening..."
-                      tvStatus?.setTextColor(Color.parseColor("#F87171"))
                       updateMicButtonUI(dp)
                   } catch (e: Exception) {
                       cleanupRecorder()
                       isRecording = false
-                      tvStatus?.text = "Mic error"
                       updateMicButtonUI(dp)
+                      Toast.makeText(this, "Mic error", Toast.LENGTH_SHORT).show()
                   }
               }
 
@@ -1324,15 +1354,11 @@ jobs:
 
                   val file = audioFile
                   if (file == null || !file.exists() || file.length() < 800) {
-                      tvStatus?.text = "Too short"
-                      tvStatus?.setTextColor(Color.parseColor("#94A3B8"))
                       updateMicButtonUI(dp)
                       return
                   }
 
                   isProcessing = true
-                  tvStatus?.text = "Processing..."
-                  tvStatus?.setTextColor(Color.parseColor("#38BDF8"))
                   updateMicButtonUI(dp)
 
                   val targetLang = voiceLanguages[selectedLangIdx]
@@ -1340,7 +1366,7 @@ jobs:
                   val apiKey = prefs.getString("api_key", "") ?: ""
 
                   imeScope.launch {
-                      val (resultText, modelUsed, err) = withContext(Dispatchers.IO) {
+                      val (resultText, _, err) = withContext(Dispatchers.IO) {
                           sendAudioToGemini(file, targetLang, apiKey)
                       }
                       file.delete()
@@ -1349,11 +1375,8 @@ jobs:
 
                       if (resultText != null && resultText.isNotBlank()) {
                           currentInputConnection?.commitText("$resultText ", 1)
-                          tvStatus?.text = modelUsed
-                          tvStatus?.setTextColor(Color.parseColor("#4ADE80"))
-                      } else {
-                          tvStatus?.text = "Error: $err"
-                          tvStatus?.setTextColor(Color.parseColor("#F87171"))
+                      } else if (err.isNotEmpty()) {
+                          Toast.makeText(this@MutarzimVoiceImeService, err, Toast.LENGTH_SHORT).show()
                       }
                   }
               }
@@ -1690,7 +1713,7 @@ jobs:
                   }
               }
 
-              // Live Highlight Canvas View
+              // Pixel-Exact Live Highlight Canvas View (uses local event.x/y for drawing + exact screen offset for crop)
               private inner class HighlightCanvasView(
                   context: Context,
                   private val onRegionSelected: (Rect) -> Unit
@@ -1740,8 +1763,8 @@ jobs:
                   override fun onTouchEvent(event: MotionEvent): Boolean {
                       when (event.action) {
                           MotionEvent.ACTION_DOWN -> {
-                              startX = event.rawX
-                              startY = event.rawY
+                              startX = event.x
+                              startY = event.y
                               curX = startX
                               curY = startY
                               isDragging = true
@@ -1749,17 +1772,20 @@ jobs:
                               return true
                           }
                           MotionEvent.ACTION_MOVE -> {
-                              curX = event.rawX
-                              curY = event.rawY
+                              curX = event.x
+                              curY = event.y
                               invalidate()
                               return true
                           }
                           MotionEvent.ACTION_UP -> {
                               isDragging = false
-                              val left = min(startX, event.rawX).toInt()
-                              val top = min(startY, event.rawY).toInt()
-                              val right = max(startX, event.rawX).toInt()
-                              val bottom = max(startY, event.rawY).toInt()
+                              val loc = IntArray(2)
+                              getLocationOnScreen(loc)
+
+                              val left = (min(startX, event.x) + loc[0]).toInt()
+                              val top = (min(startY, event.y) + loc[1]).toInt()
+                              val right = (max(startX, event.x) + loc[0]).toInt()
+                              val bottom = (max(startY, event.y) + loc[1]).toInt()
 
                               if (abs(right - left) >= 35 && abs(bottom - top) >= 25) {
                                   onRegionSelected(Rect(left, top, right, bottom))
@@ -1792,7 +1818,6 @@ jobs:
                       )
                   )
 
-                  // Top Floating Control Bar (Instruction + Full Screen + Cancel)
                   val topBar = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
@@ -1861,7 +1886,11 @@ jobs:
                           WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                           WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                       PixelFormat.TRANSLUCENT
-                  )
+                  ).apply {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                          layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                      }
+                  }
 
                   selectionOverlayView = root
                   windowManager.addView(root, params)
@@ -1891,7 +1920,6 @@ jobs:
                   isTranslating = true
                   floatingIconView?.visibility = View.INVISIBLE
 
-                  // Wait 150ms so selection overlay is completely gone before clean screenshot
                   Handler(Looper.getMainLooper()).postDelayed({
                       takeScreenshot(
                           Display.DEFAULT_DISPLAY,
@@ -1913,7 +1941,7 @@ jobs:
                                   }
 
                                   val croppedBitmap = if (region != null) {
-                                      val pad = 12
+                                      val pad = 8
                                       val left = (region.left - pad).coerceIn(0, fullBitmap.width - 2)
                                       val top = (region.top - pad).coerceIn(0, fullBitmap.height - 2)
                                       val right = (region.right + pad).coerceIn(left + 1, fullBitmap.width)
@@ -1925,7 +1953,6 @@ jobs:
                                       fullBitmap
                                   }
 
-                                  // Keep sharp resolution (up to 1280px) so 1st-try accuracy is top-notch
                                   val maxDim = 1280
                                   val finalBitmap = if (croppedBitmap.width > maxDim || croppedBitmap.height > maxDim) {
                                       val scale = maxDim.toFloat() / max(croppedBitmap.width, croppedBitmap.height)
@@ -1963,24 +1990,25 @@ jobs:
               private fun buildSystemInstruction(): String {
                   return when (modeIdx) {
                       0 -> """
-                          You are an expert bilingual study translator producing top-tier, crystal-clear, natural $targetLang on the very first attempt.
-                          Carefully read every single word in the image (Urdu, Arabic, English, Hindi, etc.), verify its exact meaning in context, and then format strictly sentence-by-sentence:
-                          1. Output the exact original sentence on one line.
-                          2. On the very next line, start with "➜ " followed by its smooth, accurate, idiomatic $targetLang translation (never stiff word-for-word).
-                          3. Leave ONE blank line between sentence pairs.
-                          4. Do NOT include any intro, headers, markdown bolding, or extra notes. Output ONLY the original + ➜ translation pairs.
+                          You are an expert bilingual study translator producing crystal-clear, natural $targetLang on the very first attempt.
+                          Carefully read every single word in the image, verify its exact meaning in context, and format strictly sentence-by-sentence:
+                          1. Output the exact original sentence on line 1.
+                          2. ONLY IF the original sentence is in Urdu or Arabic, immediately on line 2 start with "• " followed by its clear, accurate English pronunciation (Latin transliteration so a student can read it aloud easily). Do NOT add this line for English or other languages.
+                          3. Immediately on the next line, start with "➜ " followed by its smooth, accurate, idiomatic $targetLang translation (never stiff word-for-word).
+                          4. Leave ONE blank line between each sentence block.
+                          5. Do NOT include any intro, headers, markdown bolding, or extra notes.
                       """.trimIndent()
                       1 -> """
                           You are a master literary translator producing deeply natural, eloquent, emotionally resonant $targetLang on the first attempt.
                           Rules:
                           1. Carefully read all text in the image and understand its full meaning and metaphor.
-                          2. For poetry, shayari, or quotes, render graceful, lyrical $targetLang.
-                          3. For Islamic, scholarly, or formal prose, use refined, respectful, crystal-clear $targetLang.
-                          4. Output ONLY the final translation. No intro, no labels, no quotes.
+                          2. ONLY IF the source text is Urdu or Arabic, first output a line starting with "• " giving its clear English pronunciation (transliteration), followed on the next line by "➜ " and the graceful, lyrical $targetLang translation.
+                          3. For all other languages, output ONLY the final translation. No intro, no labels, no quotes.
                       """.trimIndent()
                       else -> """
                           Read all text in the image accurately and translate it into smooth, natural, clear $targetLang.
-                          Output ONLY the final translation with no intro or extra notes.
+                          ONLY IF the source text is Urdu or Arabic, output its English pronunciation starting with "• " on the first line, and the $targetLang translation starting with "➜ " on the next line.
+                          For all other languages, output ONLY the final translation with no intro or extra notes.
                       """.trimIndent()
                   }
               }
@@ -1994,7 +2022,6 @@ jobs:
               }
 
               private fun getCandidateModels(): List<String> {
-                  // Primary: gemini-3.5-flash-lite (500 RPD), Backup: gemini-3.8-flash (20 RPD)
                   val primary = mutableListOf(
                       "gemini-3.5-flash-lite",
                       "gemini-3.8-flash"
@@ -2040,9 +2067,9 @@ jobs:
 
                   val sysPrompt = buildSystemInstruction()
                   val userPrompt = if (modeIdx == 0) {
-                      "Read all text inside this highlighted region accurately and output it sentence by sentence: exact original sentence on one line, then ➜ followed by its natural $targetLang translation on the next line."
+                      "Read all text inside this highlighted region accurately and output it sentence by sentence. For Urdu or Arabic text, include English pronunciation starting with • right before ➜ $targetLang meaning."
                   } else {
-                      "Read all text inside this highlighted region accurately and translate it naturally into $targetLang."
+                      "Read all text inside this highlighted region accurately and translate it naturally into $targetLang. For Urdu or Arabic text, include English pronunciation starting with • right before ➜ $targetLang meaning."
                   }
 
                   fun tryModels(models: List<String>): Triple<String?, String, String> {
@@ -2116,25 +2143,31 @@ jobs:
               }
 
               private fun formatDisplayText(rawText: String, isLoading: Boolean): CharSequence {
-                  if (isLoading || !rawText.contains("➜")) return rawText
+                  if (isLoading || (!rawText.contains("➜") && !rawText.contains("•"))) return rawText
                   val ssb = SpannableStringBuilder()
                   val lines = rawText.split("\n")
                   for (i in lines.indices) {
                       val line = lines[i]
+                      val trimmed = line.trim()
                       val start = ssb.length
                       ssb.append(line)
                       val end = ssb.length
-                      if (line.trim().startsWith("➜")) {
-                          ssb.setSpan(ForegroundColorSpan(Color.WHITE), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                      } else if (line.isNotBlank()) {
-                          ssb.setSpan(ForegroundColorSpan(Color.parseColor("#93C5FD")), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                      when {
+                          trimmed.startsWith("➜") -> {
+                              ssb.setSpan(ForegroundColorSpan(Color.WHITE), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                          }
+                          trimmed.startsWith("•") -> {
+                              ssb.setSpan(ForegroundColorSpan(Color.parseColor("#FDE047")), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                          }
+                          trimmed.isNotEmpty() -> {
+                              ssb.setSpan(ForegroundColorSpan(Color.parseColor("#93C5FD")), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                          }
                       }
                       if (i < lines.lastIndex) ssb.append("\n")
                   }
                   return ssb
               }
 
-              // Persistent Bottom 2/3 Study Panel — closes ONLY when user clicks ✕
               private fun showStudyPanel(text: String, modelBadge: String, isLoading: Boolean) {
                   removeStudyPanel()
 
@@ -2152,7 +2185,6 @@ jobs:
                       elevation = 20f
                   }
 
-                  // Header Bar: Title + Model + Copy + Close (✕)
                   val header = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
@@ -2224,14 +2256,12 @@ jobs:
                   header.addView(btnClose)
                   container.addView(header)
 
-                  // Divider
                   val divider = View(this).apply {
                       setBackgroundColor(Color.parseColor("#334155"))
                       layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt())
                   }
                   container.addView(divider)
 
-                  // Scrollable Study Content
                   val scrollView = ScrollView(this).apply {
                       layoutParams = LinearLayout.LayoutParams(
                           LinearLayout.LayoutParams.MATCH_PARENT,
@@ -2252,7 +2282,6 @@ jobs:
                   scrollView.addView(tvText)
                   container.addView(scrollView)
 
-                  // Persistent Bottom 2/3 Window (Top 1/3 stays interactive!)
                   val params = WindowManager.LayoutParams(
                       WindowManager.LayoutParams.MATCH_PARENT,
                       panelHeight,
@@ -2310,9 +2339,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v8.0"
+          TAG="v9.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
-            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Live Highlight selection, 2/3 Study Panel, 4-language keyboard, and Direct In-App Updater."
+            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Compact 1-line keyboard with modern vector icons, Urdu/Arabic English pronunciation in Study Mode, and pixel-exact highlight."
           fi
