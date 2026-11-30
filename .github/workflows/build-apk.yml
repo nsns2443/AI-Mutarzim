@@ -80,8 +80,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 11
-                  versionName = "11.0"
+                  versionCode = 12
+                  versionName = "12.0"
               }
 
               buildTypes {
@@ -246,20 +246,18 @@ jobs:
               android:height="108dp"
               android:viewportWidth="108"
               android:viewportHeight="108">
-              <!-- Magnifying Glass Lens -->
               <path
                   android:fillColor="#1A0F172A"
                   android:strokeColor="#FFFFFFFF"
                   android:strokeWidth="4.6"
                   android:pathData="M47,23 A24,24 0 1,1 46.99,23 Z" />
-              <!-- Magnifying Glass Handle -->
               <path
                   android:strokeColor="#FFFFFFFF"
                   android:strokeWidth="6.2"
                   android:strokeLineCap="round"
                   android:pathData="M64.5,64.5 L80,80" />
 
-              <!-- Row 1: Arabic Alif (ا) & Ya (ي) in Cyan -->
+              <!-- Arabic Alif & Ya -->
               <path
                   android:strokeColor="#FF38BDF8"
                   android:strokeWidth="2.1"
@@ -278,7 +276,7 @@ jobs:
                   android:strokeLineCap="round"
                   android:pathData="M50.5,41.3 L51,41.3 M53.5,41.3 L54,41.3" />
 
-              <!-- Row 2: Bangla Ka (ক) & Ga (গ) in Warm Gold -->
+              <!-- Bangla Ka & Ga -->
               <path
                   android:fillColor="#00000000"
                   android:strokeColor="#FFFDE047"
@@ -294,7 +292,7 @@ jobs:
                   android:strokeLineJoin="round"
                   android:pathData="M49.5,47.5 C49.5,45.8 52.5,45.8 52.5,47.5 C52.5,49.4 49.5,49.8 49.5,51.8 C49.5,53.4 52.5,53.8 54.5,52.6 M56.5,45.5 L56.5,54 M54.5,45.5 L59,45.5" />
 
-              <!-- Row 3: English N & S in White -->
+              <!-- English N & S -->
               <path
                   android:fillColor="#00000000"
                   android:strokeColor="#FFFFFFFF"
@@ -429,7 +427,7 @@ jobs:
                           android:paddingTop="4dp"
                           android:paddingRight="10dp"
                           android:paddingBottom="4dp"
-                          android:text="v11.0"
+                          android:text="v12.0"
                           android:textColor="#38BDF8"
                           android:textSize="12sp"
                           android:textStyle="bold" />
@@ -459,7 +457,7 @@ jobs:
                   <TextView
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
-                      android:text="Gemini API Keys (1 or more, one per line for extra limit)"
+                      android:text="API Keys (Add as many as you want, one per line)"
                       android:textColor="#E2E8F0"
                       android:textSize="13.5sp"
                       android:textStyle="bold" />
@@ -473,8 +471,9 @@ jobs:
                       android:gravity="top|start"
                       android:hint="Paste API Key(s) here (one per line)..."
                       android:inputType="textMultiLine|textNoSuggestions"
-                      android:minLines="2"
-                      android:maxLines="4"
+                      android:minLines="3"
+                      android:maxLines="6"
+                      android:scrollbars="vertical"
                       android:padding="12dp"
                       android:textColor="#FFFFFF"
                       android:textColorHint="#64748B"
@@ -518,7 +517,7 @@ jobs:
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
                       android:layout_marginTop="12dp"
-                      android:text="Preferred Model"
+                      android:text="Book Translation Speed / Quality"
                       android:textColor="#E2E8F0"
                       android:textSize="14sp"
                       android:textStyle="bold" />
@@ -653,7 +652,7 @@ jobs:
                       android:background="#1E293B"
                       android:lineSpacingExtra="5dp"
                       android:padding="14dp"
-                      android:text="How to Use:\n1. PDF Books: Tap the side icon → drag to highlight exact lines → Study Panel stays open until ✕.\n2. Instant Chat: Drag &amp; drop the side icon directly onto any chat message for fast in-place translation.\n3. Banglish (BL): Select BL on keyboard and type English letters (e.g., ami valo achi) to auto-convert into Bangla.\n4. Extra Quota: Paste multiple API keys (one per line) for automatic rotation."
+                      android:text="How to Use:\n1. PDF Books: Tap the side icon → drag to highlight exact lines → Study Panel stays open until ✕.\n2. Instant Chat: Drag &amp; drop the side icon directly onto any chat message for fast in-place translation.\n3. Hold ⌫ on the keyboard to delete continuously like Gboard.\n4. Paste 5–10+ API keys (one per line) for automatic smart rotation."
                       android:textColor="#94A3B8"
                       android:textSize="12.5sp" />
 
@@ -762,7 +761,6 @@ jobs:
                           var matched = false
                           for ((key, value) in table) {
                               if (lower.startsWith(key, i)) {
-                                  // Special case: trailing 'o' after consonant often sounds like 'ো'
                                   if (prevWasConsonant && key == "o" && i + 1 == lower.length) {
                                       sb.append("ো")
                                   } else if (!prevWasConsonant && key == "a" && i == 0 && lower.length > 1 && !lower.startsWith("aa", i)) {
@@ -784,7 +782,6 @@ jobs:
                           var matched = false
                           for ((key, value) in consonants) {
                               if (lower.startsWith(key, i)) {
-                                  // Handle special 'y' after consonant as জ-ফলা or য়
                                   if (prevWasConsonant && key == "y") {
                                       sb.append("্য")
                                   } else if (key == "ng" && i + 2 == lower.length) {
@@ -861,8 +858,8 @@ jobs:
                   "Basic Fast"
               )
               private val modelOptions = arrayOf(
-                  "Balanced (3.5 Flash Lite • 500/day)",
-                  "Best Book Quality (3.8 Flash • 20/day)"
+                  "Fast & High Limit (500/day per key)",
+                  "Deep Book Quality (20/day per key)"
               )
 
               private val mainScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -920,6 +917,7 @@ jobs:
                           .putString("target_lang", spinnerLang.selectedItem.toString())
                           .putInt("mode_idx", spinnerMode.selectedItemPosition)
                           .putInt("model_pref_idx", spinnerModel.selectedItemPosition)
+                          .putInt("active_key_idx", 0)
                           .apply()
                   }
 
@@ -975,9 +973,9 @@ jobs:
 
               private fun getCurrentVersionName(): String {
                   return try {
-                      packageManager.getPackageInfo(packageName, 0).versionName ?: "11.0"
+                      packageManager.getPackageInfo(packageName, 0).versionName ?: "12.0"
                   } catch (_: Exception) {
-                      "11.0"
+                      "12.0"
                   }
               }
 
@@ -1155,6 +1153,7 @@ jobs:
           package com.aimutarzim.translator
 
           import android.Manifest
+          import android.annotation.SuppressLint
           import android.content.Context
           import android.content.pm.PackageManager
           import android.graphics.Color
@@ -1163,9 +1162,12 @@ jobs:
           import android.inputmethodservice.InputMethodService
           import android.media.MediaRecorder
           import android.os.Build
+          import android.os.Handler
+          import android.os.Looper
           import android.util.Base64
           import android.view.Gravity
           import android.view.KeyEvent
+          import android.view.MotionEvent
           import android.view.View
           import android.view.inputmethod.EditorInfo
           import android.view.inputmethod.InputMethodManager
@@ -1186,7 +1188,6 @@ jobs:
 
           class MutarzimVoiceImeService : InputMethodService() {
 
-              // 0=BN, 1=BL(Banglish), 2=UR, 3=AR, 4=EN
               private val voiceLanguages = listOf("Bengali", "Bengali", "Urdu", "Arabic", "English")
               private val langCodes = listOf("BN", "BL", "UR", "AR", "EN")
               private val spaceLabels = listOf("বাংলা", "Banglish", "اردو", "العربية", "English")
@@ -1207,6 +1208,15 @@ jobs:
               private var keysContainer: LinearLayout? = null
               private val langButtons = mutableListOf<TextView>()
 
+              // Continuous Backspace Handler (Gboard-style press-and-hold delete)
+              private val backspaceHandler = Handler(Looper.getMainLooper())
+              private val repeatBackspaceRunnable = object : Runnable {
+                  override fun run() {
+                      performSingleBackspace()
+                      backspaceHandler.postDelayed(this, 55L)
+                  }
+              }
+
               private val imeScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
               private val httpClient = OkHttpClient.Builder()
                   .connectTimeout(10, TimeUnit.SECONDS)
@@ -1224,7 +1234,6 @@ jobs:
                       setPadding((6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt())
                   }
 
-                  // Single Compact Top Toolbar: BN | BL | UR | AR | EN | [Mic] | [⌨] | [🌐]
                   val topRow = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
@@ -1314,7 +1323,6 @@ jobs:
                   topRow.addView(btnSwitch)
                   root.addView(topRow)
 
-                  // Live Banglish Preview Strip (visible only when typing in BL mode)
                   val preview = TextView(this).apply {
                       text = ""
                       textSize = 14f
@@ -1351,6 +1359,26 @@ jobs:
                   return root
               }
 
+              private fun performSingleBackspace() {
+                  if (selectedLangIdx == 1 && banglishBuffer.isNotEmpty()) {
+                      banglishBuffer.deleteCharAt(banglishBuffer.length - 1)
+                      if (banglishBuffer.isEmpty()) {
+                          currentInputConnection?.setComposingText("", 1)
+                          tvBanglishPreview?.visibility = View.GONE
+                      } else {
+                          updateBanglishPreview()
+                      }
+                  } else {
+                      val ic = currentInputConnection ?: return
+                      val selected = ic.getSelectedText(0)
+                      if (!selected.isNullOrEmpty()) {
+                          ic.commitText("", 1)
+                      } else {
+                          ic.deleteSurroundingText(1, 0)
+                      }
+                  }
+              }
+
               private fun updateBanglishPreview() {
                   val preview = tvBanglishPreview ?: return
                   if (selectedLangIdx == 1 && banglishBuffer.isNotEmpty()) {
@@ -1385,7 +1413,6 @@ jobs:
                   }
                   return when (selectedLangIdx) {
                       0 -> if (!isShiftOrAlt) {
-                          // Bangla Page 1
                           listOf(
                               listOf("ক", "খ", "গ", "ঘ", "চ", "ছ", "জ", "ঝ", "ট", "ঠ"),
                               listOf("ড", "ঢ", "ণ", "ত", "থ", "দ", "ধ", "ন", "প", "ফ"),
@@ -1393,7 +1420,6 @@ jobs:
                               listOf("া", "ি", "ী", "ু", "ূ", "ে", "ৈ", "ো", "্")
                           )
                       } else {
-                          // Bangla Page 2
                           listOf(
                               listOf("অ", "আ", "ই", "ঈ", "উ", "ঊ", "এ", "ঐ", "ও", "ঔ"),
                               listOf("ঙ", "ঞ", "ষ", "ড়", "ঢ়", "ৎ", "ঃ", "ঁ", "ৃ", "ৌ"),
@@ -1402,7 +1428,6 @@ jobs:
                           )
                       }
                       1 -> if (!isShiftOrAlt) {
-                          // Banglish (Phonetic QWERTY)
                           listOf(
                               listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
                               listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
@@ -1416,7 +1441,6 @@ jobs:
                           )
                       }
                       2 -> if (!isShiftOrAlt) {
-                          // Urdu
                           listOf(
                               listOf("ق", "و", "ع", "ر", "ت", "ے", "ء", "ی", "ہ", "پ"),
                               listOf("ا", "س", "د", "ف", "گ", "ح", "ج", "ک", "ل", "م"),
@@ -1431,7 +1455,6 @@ jobs:
                           )
                       }
                       3 -> if (!isShiftOrAlt) {
-                          // Arabic
                           listOf(
                               listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح"),
                               listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك"),
@@ -1446,7 +1469,6 @@ jobs:
                           )
                       }
                       else -> if (!isShiftOrAlt) {
-                          // English Gboard QWERTY
                           listOf(
                               listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
                               listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
@@ -1462,6 +1484,7 @@ jobs:
                   }
               }
 
+              @SuppressLint("ClickableViewAccessibility")
               private fun rebuildKeyGrid(dp: Float) {
                   val container = keysContainer ?: return
                   container.removeAllViews()
@@ -1484,7 +1507,6 @@ jobs:
                           }
                       }
 
-                      // Gboard-style Shift / Alt key on left of last letter row
                       if (isLastLetterRow) {
                           val shiftBtn = TextView(this).apply {
                               text = if (isSymbolsPage) "=\\<" else if (selectedLangIdx == 1 || selectedLangIdx == 4) "⇧" else "1/2"
@@ -1535,7 +1557,7 @@ jobs:
                           rowLayout.addView(keyBtn)
                       }
 
-                      // Gboard-style Backspace key on right of last letter row
+                      // Gboard-style Continuous Press-and-Hold Backspace
                       if (isLastLetterRow) {
                           val backBtn = TextView(this).apply {
                               text = "⌫"
@@ -1550,17 +1572,21 @@ jobs:
                                   marginStart = (3 * dp).toInt()
                                   marginEnd = (2 * dp).toInt()
                               }
-                              setOnClickListener {
-                                  if (selectedLangIdx == 1 && banglishBuffer.isNotEmpty()) {
-                                      banglishBuffer.deleteCharAt(banglishBuffer.length - 1)
-                                      if (banglishBuffer.isEmpty()) {
-                                          currentInputConnection?.setComposingText("", 1)
-                                          tvBanglishPreview?.visibility = View.GONE
-                                      } else {
-                                          updateBanglishPreview()
+                              setOnTouchListener { v, event ->
+                                  when (event.action) {
+                                      MotionEvent.ACTION_DOWN -> {
+                                          v.alpha = 0.65f
+                                          performSingleBackspace()
+                                          backspaceHandler.removeCallbacks(repeatBackspaceRunnable)
+                                          backspaceHandler.postDelayed(repeatBackspaceRunnable, 380L)
+                                          true
                                       }
-                                  } else {
-                                      currentInputConnection?.deleteSurroundingText(1, 0)
+                                      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                          v.alpha = 1.0f
+                                          backspaceHandler.removeCallbacks(repeatBackspaceRunnable)
+                                          true
+                                      }
+                                      else -> false
                                   }
                               }
                           }
@@ -1570,7 +1596,6 @@ jobs:
                       container.addView(rowLayout)
                   }
 
-                  // Exact Gboard Bottom Row: [?123]  [,]  [  Space  ]  [.]  [↵]
                   val bottomRow = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
@@ -1603,33 +1628,28 @@ jobs:
                       }
                   }
 
-                  // ?123 / ABC
                   bottomRow.addView(makeGboardKey(if (isSymbolsPage) "ABC" else "?123", 1.35f, "#1E293B", "#E2E8F0", 13f, 21f) {
                       commitBanglishIfAny(addSpace = false)
                       isSymbolsPage = !isSymbolsPage
                       rebuildKeyGrid(dp)
                   })
 
-                  // Comma (,) — exactly like Gboard left of Spacebar
                   val commaChar = if (selectedLangIdx == 2 || selectedLangIdx == 3) "،" else ","
                   bottomRow.addView(makeGboardKey(commaChar, 0.9f, "#273244", "#FFFFFF", 18f, 8f) {
                       commitBanglishIfAny(addSpace = false)
                       currentInputConnection?.commitText(commaChar, 1)
                   })
 
-                  // Spacebar (with current language name, just like Gboard)
                   bottomRow.addView(makeGboardKey(spaceLabels[selectedLangIdx], 3.8f, "#273244", "#CBD5E1", 13.5f, 8f) {
                       commitBanglishIfAny(addSpace = true)
                   })
 
-                  // Period (.) — exactly like Gboard right of Spacebar
                   val periodChar = if (selectedLangIdx == 0 || selectedLangIdx == 1) "।" else if (selectedLangIdx == 2) "۔" else "."
                   bottomRow.addView(makeGboardKey(periodChar, 0.9f, "#273244", "#FFFFFF", 18f, 8f) {
                       commitBanglishIfAny(addSpace = false)
                       currentInputConnection?.commitText(periodChar, 1)
                   })
 
-                  // Enter / Send (Gboard circular/pill accent button)
                   bottomRow.addView(makeGboardKey("↵", 1.35f, "#4F46E5", "#FFFFFF", 18f, 21f) {
                       commitBanglishIfAny(addSpace = false)
                       val ic = currentInputConnection ?: return@makeGboardKey
@@ -1792,17 +1812,26 @@ jobs:
                       return Pair(null, "Audio read failed")
                   }
 
+                  // Upgraded Smart-Polish Prompt for fast, well-structured, grammatically clean output
                   val prompt = """
-                      Listen carefully to this voice recording and output the exact intended message in natural, perfectly spelled, properly punctuated $targetLang.
-                      - If spoken in $targetLang, transcribe cleanly.
-                      - If spoken in another language, translate smoothly into $targetLang.
-                      - Output ONLY the final text ready to type. No intro, no labels, no quotes.
+                      Listen carefully to this voice recording and convert it into clean, polished, well-structured, perfectly punctuated $targetLang.
+                      Rules:
+                      1. Automatically remove filler words, stutters, hesitations, and repetitions.
+                      2. Fix grammar, spelling, and sentence flow so the message reads smoothly and naturally (like a well-written message).
+                      3. If spoken in $targetLang, polish and refine it cleanly in $targetLang.
+                      4. If spoken in another language (e.g., Bengali, Urdu, Arabic, or English), translate and polish it naturally into $targetLang.
+                      5. Add proper punctuation (। , ? ! ، ؟ .).
+                      6. Output ONLY the final ready-to-send text. No intro, no labels, no quotes.
                   """.trimIndent()
 
                   val models = listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")
+                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                  val startIdx = prefs.getInt("active_key_idx", 0).coerceIn(0, (keys.size - 1).coerceAtLeast(0))
                   var lastErr = "Server busy"
 
-                  for (apiKey in keys) {
+                  for (offset in keys.indices) {
+                      val idx = (startIdx + offset) % keys.size
+                      val apiKey = keys[idx]
                       for (model in models) {
                           try {
                               val requestJson = JSONObject().apply {
@@ -1818,7 +1847,7 @@ jobs:
                                       })
                                   })
                                   put("generationConfig", JSONObject().apply {
-                                      put("temperature", 0.15)
+                                      put("temperature", 0.2)
                                   })
                               }
 
@@ -1829,6 +1858,9 @@ jobs:
                               httpClient.newCall(request).execute().use { response ->
                                   val respStr = response.body?.string() ?: ""
                                   if (response.isSuccessful) {
+                                      if (idx != startIdx) {
+                                          prefs.edit().putInt("active_key_idx", idx).apply()
+                                      }
                                       val json = JSONObject(respStr)
                                       val out = json.getJSONArray("candidates")
                                           .getJSONObject(0)
@@ -1861,6 +1893,7 @@ jobs:
 
               override fun onDestroy() {
                   super.onDestroy()
+                  backspaceHandler.removeCallbacksAndMessages(null)
                   cleanupRecorder()
                   imeScope.cancel()
               }
@@ -2045,18 +2078,15 @@ jobs:
                               val edgeZone = (screenWidth * 0.13f).toInt()
 
                               if (dist < 22) {
-                                  // Single Tap -> Live Highlight Mode (Best for PDF books)
                                   animateIconToDock()
                                   if (!isTranslating) {
                                       showLiveHighlightOverlay()
                                   }
                               } else if (dropX <= edgeZone || dropX >= screenWidth - edgeZone) {
-                                  // Dragged along screen edge -> Move resting dock
                                   isDockedRight = dropX >= screenWidth / 2
                                   dockY = dropY.coerceIn(120, screenHeight - iconSizePx - 140)
                                   animateIconToDock()
                               } else {
-                                  // Drag & Drop directly on a chat message -> Instant In-Place Translation
                                   animateIconToDock()
                                   if (!isTranslating) {
                                       instantChatTranslateAt(dropX, dropY)
@@ -2095,9 +2125,6 @@ jobs:
                   }
               }
 
-              // ============================================================
-              // PART 1: INSTANT DRAG-TO-CHAT TRANSLATION (Fast, No Highlight)
-              // ============================================================
               private data class FoundTextNode(val text: String, val bounds: Rect)
 
               private fun findTextNodeAt(x: Int, y: Int): FoundTextNode? {
@@ -2156,7 +2183,6 @@ jobs:
                       return
                   }
 
-                  // If no text node (e.g., text in an image/PDF), fall back to quick spot crop around dropY
                   val spotRect = Rect(
                       (screenWidth * 0.08f).toInt(),
                       (dropY - 140).coerceAtLeast(80),
@@ -2167,7 +2193,6 @@ jobs:
               }
 
               private fun translateChatTextFast(text: String): String {
-                  // For instant chat, try fast Gemini first, fall back to instant web translate (0.3s)
                   if (apiKeys.isNotEmpty() && modeIdx != 3) {
                       val prompt = "Translate this chat message into natural, conversational $targetLang. Output ONLY the translation:\n$text"
                       val res = callGeminiTextMultiKey(prompt)
@@ -2177,8 +2202,14 @@ jobs:
               }
 
               private fun callGeminiTextMultiKey(prompt: String): String? {
+                  if (apiKeys.isEmpty()) return null
                   val models = getCandidateModels()
-                  for (key in apiKeys) {
+                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                  val startIdx = prefs.getInt("active_key_idx", 0).coerceIn(0, (apiKeys.size - 1).coerceAtLeast(0))
+
+                  for (offset in apiKeys.indices) {
+                      val idx = (startIdx + offset) % apiKeys.size
+                      val key = apiKeys[idx]
                       for (model in models) {
                           try {
                               val requestJson = JSONObject().apply {
@@ -2198,6 +2229,9 @@ jobs:
                               val req = Request.Builder().url(url).post(body).build()
                               httpClient.newCall(req).execute().use { resp ->
                                   if (resp.isSuccessful) {
+                                      if (idx != startIdx) {
+                                          prefs.edit().putInt("active_key_idx", idx).apply()
+                                      }
                                       val json = JSONObject(resp.body?.string() ?: return@use)
                                       return json.getJSONArray("candidates")
                                           .getJSONObject(0)
@@ -2319,9 +2353,6 @@ jobs:
                   quickChatOverlayView = null
               }
 
-              // ============================================================
-              // PART 2: LIVE HIGHLIGHT FOR PDF BOOKS (Persistent 2/3 Panel)
-              // ============================================================
               private inner class HighlightCanvasView(
                   context: Context,
                   private val onRegionSelected: (Rect) -> Unit
@@ -2508,8 +2539,6 @@ jobs:
                   selectionOverlayView = null
               }
 
-              private data class TranslationResult(val text: String, val modelBadge: String)
-
               private fun captureRegionAndTranslate(region: Rect?, quickOverlayRect: Rect?) {
                   loadPrefs()
 
@@ -2570,18 +2599,18 @@ jobs:
                                   if (quickOverlayRect != null) {
                                       showQuickChatOverlay("Translating...", quickOverlayRect, isLoading = true)
                                   } else {
-                                      showStudyPanel("Translating selected area...", "", isLoading = true)
+                                      showStudyPanel("Translating selected area...", isLoading = true)
                                   }
 
                                   serviceScope.launch {
-                                      val res = withContext(Dispatchers.IO) {
+                                      val translatedText = withContext(Dispatchers.IO) {
                                           callGeminiImageMultiKey(finalBitmap)
                                       }
                                       finalBitmap.recycle()
                                       if (quickOverlayRect != null) {
-                                          showQuickChatOverlay(res.text, quickOverlayRect, isLoading = false)
+                                          showQuickChatOverlay(translatedText, quickOverlayRect, isLoading = false)
                                       } else {
-                                          showStudyPanel(res.text, res.modelBadge, isLoading = false)
+                                          showStudyPanel(translatedText, isLoading = false)
                                       }
                                       isTranslating = false
                                   }
@@ -2642,8 +2671,8 @@ jobs:
                   }
               }
 
-              private fun callGeminiImageMultiKey(bitmap: Bitmap): TranslationResult {
-                  if (apiKeys.isEmpty()) return TranslationResult("Please enter your API Key in Mutarzim.", "")
+              private fun callGeminiImageMultiKey(bitmap: Bitmap): String {
+                  if (apiKeys.isEmpty()) return "Please enter your API Key in Mutarzim."
                   val stream = ByteArrayOutputStream()
                   bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream)
                   val base64Img = Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
@@ -2651,9 +2680,13 @@ jobs:
                   val sysPrompt = buildSystemInstruction()
                   val userPrompt = "Read every word in this image carefully and translate into $targetLang following the strict format. Remember: NEVER omit the ➜ $targetLang translation line."
                   val models = getCandidateModels()
+                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                  val startIdx = prefs.getInt("active_key_idx", 0).coerceIn(0, (apiKeys.size - 1).coerceAtLeast(0))
                   var lastErr = "Server busy. Please try again."
 
-                  for (key in apiKeys) {
+                  for (offset in apiKeys.indices) {
+                      val idx = (startIdx + offset) % apiKeys.size
+                      val key = apiKeys[idx]
                       for (model in models) {
                           try {
                               val requestJson = JSONObject().apply {
@@ -2685,15 +2718,17 @@ jobs:
                               httpClient.newCall(request).execute().use { response ->
                                   val respStr = response.body?.string() ?: ""
                                   if (response.isSuccessful) {
+                                      if (idx != startIdx) {
+                                          prefs.edit().putInt("active_key_idx", idx).apply()
+                                      }
                                       val json = JSONObject(respStr)
-                                      val out = json.getJSONArray("candidates")
+                                      return json.getJSONArray("candidates")
                                           .getJSONObject(0)
                                           .getJSONObject("content")
                                           .getJSONArray("parts")
                                           .getJSONObject(0)
                                           .getString("text")
                                           .trim()
-                                      return TranslationResult(out, model)
                                   } else {
                                       lastErr = try {
                                           JSONObject(respStr).getJSONObject("error").getString("message")
@@ -2707,7 +2742,7 @@ jobs:
                           }
                       }
                   }
-                  return TranslationResult("Error: $lastErr", "")
+                  return "Error: $lastErr"
               }
 
               private fun formatDisplayText(rawText: String, isLoading: Boolean): CharSequence {
@@ -2736,7 +2771,8 @@ jobs:
                   return ssb
               }
 
-              private fun showStudyPanel(text: String, modelBadge: String, isLoading: Boolean) {
+              // Clean Persistent Bottom 2/3 Study Panel — No model name shown
+              private fun showStudyPanel(text: String, isLoading: Boolean) {
                   removeStudyPanel()
 
                   val dp = resources.displayMetrics.density
@@ -2759,28 +2795,14 @@ jobs:
                       setPadding(0, 0, 0, (10 * dp).toInt())
                   }
 
-                  val titleBox = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                  }
-
                   val tvTitle = TextView(this).apply {
                       this.text = "Mutarzim"
                       setTextColor(Color.parseColor("#38BDF8"))
-                      textSize = 15.5f
+                      textSize = 16f
                       setTypeface(null, Typeface.BOLD)
+                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                   }
-                  titleBox.addView(tvTitle)
-
-                  if (modelBadge.isNotEmpty()) {
-                      val tvModel = TextView(this).apply {
-                          this.text = modelBadge
-                          setTextColor(Color.parseColor("#94A3B8"))
-                          textSize = 11f
-                      }
-                      titleBox.addView(tvModel)
-                  }
-                  header.addView(titleBox)
+                  header.addView(tvTitle)
 
                   if (!isLoading) {
                       val btnCopy = TextView(this).apply {
@@ -2917,9 +2939,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v11.0"
+          TAG="v12.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
-            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Custom multilingual icon, Urdu/Arabic translation fix, Instant Drag-to-Chat + PDF Highlight, Multi-API key rotation, Gboard-style UI & offline Banglish typing."
+            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Gboard-style continuous backspace delete, hidden model label in popup, smart voice polishing, and fast multi-key memory rotation."
           fi
