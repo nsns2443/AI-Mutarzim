@@ -70,9 +70,9 @@ jobs:
               signingConfigs {
                   create("release") {
                       storeFile = file("mutarzim.jks")
-                      storePassword = "mutarzim2026"
+                      storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
                       keyAlias = "mutarzim"
-                      keyPassword = "mutarzim2026"
+                      keyPassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
                   }
               }
 
@@ -80,8 +80,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 12
-                  versionName = "12.0"
+                  versionCode = 13
+                  versionName = "13.0"
               }
 
               buildTypes {
@@ -117,7 +117,7 @@ jobs:
           <resources>
               <string name="app_name">Mutarzim</string>
               <string name="voice_keyboard_name">Mutarzim Keyboard</string>
-              <string name="accessibility_service_description">Enables Mutarzim floating lens to highlight PDF books or drag-translate chat messages instantly.</string>
+              <string name="accessibility_service_description">Enables Mutarzim floating lens for screen translation, vocabulary extraction, and 4-way dictionary.</string>
           </resources>
           EOF
 
@@ -335,7 +335,7 @@ jobs:
               <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
               <application
-                  android:allowBackup="true"
+                  android:allowBackup="false"
                   android:icon="@mipmap/ic_launcher"
                   android:label="@string/app_name"
                   android:roundIcon="@mipmap/ic_launcher_round"
@@ -427,7 +427,7 @@ jobs:
                           android:paddingTop="4dp"
                           android:paddingRight="10dp"
                           android:paddingBottom="4dp"
-                          android:text="v12.0"
+                          android:text="v13.0"
                           android:textColor="#38BDF8"
                           android:textSize="12sp"
                           android:textStyle="bold" />
@@ -438,7 +438,7 @@ jobs:
                       android:layout_height="wrap_content"
                       android:layout_marginTop="4dp"
                       android:layout_marginBottom="16dp"
-                      android:text="Book &amp; Chat Translator + 5-Mode Voice Keyboard"
+                      android:text="Book &amp; Chat Translator + 4-Way Dictionary + Voice Keyboard"
                       android:textColor="#94A3B8"
                       android:textSize="13sp" />
 
@@ -457,7 +457,7 @@ jobs:
                   <TextView
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
-                      android:text="API Keys (Add as many as you want, one per line)"
+                      android:text="API Keys (One per line for automatic rotation)"
                       android:textColor="#E2E8F0"
                       android:textSize="13.5sp"
                       android:textStyle="bold" />
@@ -483,7 +483,7 @@ jobs:
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
                       android:layout_marginTop="14dp"
-                      android:text="Target Language"
+                      android:text="Default Translation Target Language"
                       android:textColor="#E2E8F0"
                       android:textSize="14sp"
                       android:textStyle="bold" />
@@ -563,7 +563,7 @@ jobs:
                   <TextView
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
-                      android:text="Voice &amp; Gboard-Style Keyboard (BN / BL / UR / AR / EN)"
+                      android:text="Keyboard (BL / UR / AR / EN) &amp; Personal Dictionary"
                       android:textColor="#38BDF8"
                       android:textSize="14sp"
                       android:textStyle="bold" />
@@ -609,6 +609,27 @@ jobs:
                           android:textSize="13sp" />
                   </LinearLayout>
 
+                  <Button
+                      android:id="@+id/btnImportDict"
+                      android:layout_width="match_parent"
+                      android:layout_height="46dp"
+                      android:layout_marginTop="10dp"
+                      android:backgroundTint="#1E293B"
+                      android:text="Import Gboard Dictionary (.zip / .txt)"
+                      android:textAllCaps="false"
+                      android:textColor="#FDE047"
+                      android:textSize="13.5sp"
+                      android:textStyle="bold" />
+
+                  <TextView
+                      android:id="@+id/tvDictStatus"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="4dp"
+                      android:text="Personal Dictionary: 0 entries"
+                      android:textColor="#94A3B8"
+                      android:textSize="12sp" />
+
                   <View
                       android:layout_width="match_parent"
                       android:layout_height="1dp"
@@ -652,12 +673,131 @@ jobs:
                       android:background="#1E293B"
                       android:lineSpacingExtra="5dp"
                       android:padding="14dp"
-                      android:text="How to Use:\n1. PDF Books: Tap the side icon → drag to highlight exact lines → Study Panel stays open until ✕.\n2. Instant Chat: Drag &amp; drop the side icon directly onto any chat message for fast in-place translation.\n3. Hold ⌫ on the keyboard to delete continuously like Gboard.\n4. Paste 5–10+ API keys (one per line) for automatic smart rotation."
+                      android:text="How to Use:\n1. Tap the floating lens icon to choose between Drag (Highlight) and Dictionary (Bangla → English, Arabic, Saudi Local &amp; Urdu).\n2. In the translation panel, tap 'Words' (left of Copy) to extract difficult vocabulary.\n3. Long-press 'a' for @ and 's' for ; on the keyboard, or import your Gboard Personal Dictionary."
                       android:textColor="#94A3B8"
                       android:textSize="12.5sp" />
 
               </LinearLayout>
           </ScrollView>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/PersonalDictionaryManager.kt
+          package com.aimutarzim.translator
+
+          import android.content.Context
+          import android.net.Uri
+          import org.json.JSONObject
+          import java.io.BufferedInputStream
+          import java.io.BufferedReader
+          import java.io.InputStreamReader
+          import java.util.zip.ZipInputStream
+
+          object PersonalDictionaryManager {
+
+              private const val PREF_NAME = "ai_mutarzim_prefs"
+              private const val KEY_DICT_JSON = "personal_dict_json"
+
+              private var cachedMap: MutableMap<String, String>? = null
+
+              fun getDictionary(context: Context): Map<String, String> {
+                  cachedMap?.let { return it }
+                  val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                  val raw = prefs.getString(KEY_DICT_JSON, "{}") ?: "{}"
+                  val map = mutableMapOf<String, String>()
+                  try {
+                      val json = JSONObject(raw)
+                      val keys = json.keys()
+                      while (keys.hasNext()) {
+                          val k = keys.next()
+                          val v = json.optString(k, "")
+                          if (k.isNotEmpty() && v.isNotEmpty()) {
+                              map[k.lowercase()] = v
+                          }
+                      }
+                  } catch (_: Exception) {}
+                  cachedMap = map
+                  return map
+              }
+
+              fun lookup(context: Context, shortcut: String): String? {
+                  if (shortcut.isEmpty()) return null
+                  return getDictionary(context)[shortcut.lowercase()]
+              }
+
+              fun getCount(context: Context): Int {
+                  return getDictionary(context).size
+              }
+
+              fun importFromUri(context: Context, uri: Uri): Int {
+                  val current = getDictionary(context).toMutableMap()
+                  var added = 0
+
+                  context.contentResolver.openInputStream(uri)?.use { rawStream ->
+                      val buffered = BufferedInputStream(rawStream)
+                      buffered.mark(4)
+                      val header = ByteArray(2)
+                      val readCount = buffered.read(header)
+                      buffered.reset()
+
+                      val isZip = (readCount == 2 && header[0] == 0x50.toByte() && header[1] == 0x4B.toByte())
+                      if (isZip) {
+                          ZipInputStream(buffered).use { zis ->
+                              var entry = zis.nextEntry
+                              while (entry != null) {
+                                  if (!entry.isDirectory && entry.name.endsWith(".txt", ignoreCase = true)) {
+                                      val reader = BufferedReader(InputStreamReader(zis, Charsets.UTF_8))
+                                      added += parseLines(reader, current)
+                                  }
+                                  zis.closeEntry()
+                                  entry = zis.nextEntry
+                              }
+                          }
+                      } else {
+                          val reader = BufferedReader(InputStreamReader(buffered, Charsets.UTF_8))
+                          added += parseLines(reader, current)
+                      }
+                  }
+
+                  val json = JSONObject()
+                  for ((k, v) in current) {
+                      json.put(k, v)
+                  }
+                  context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                      .edit()
+                      .putString(KEY_DICT_JSON, json.toString())
+                      .apply()
+                  cachedMap = current
+                  return added
+              }
+
+              private fun parseLines(reader: BufferedReader, target: MutableMap<String, String>): Int {
+                  var count = 0
+                  reader.forEachLine { rawLine ->
+                      val line = rawLine.trim()
+                      if (line.isEmpty() || line.startsWith("#")) return@forEachLine
+
+                      // Gboard format: shortcut<TAB>word<TAB>locale
+                      val tabParts = line.split("\t")
+                      if (tabParts.size >= 2) {
+                          val shortcut = tabParts[0].trim().lowercase()
+                          val word = tabParts[1].trim()
+                          if (shortcut.isNotEmpty() && word.isNotEmpty()) {
+                              target[shortcut] = word
+                              count++
+                          }
+                      } else if (line.contains(",")) {
+                          val commaParts = line.split(",", limit = 2)
+                          val shortcut = commaParts[0].trim().lowercase()
+                          val word = commaParts[1].trim()
+                          if (shortcut.isNotEmpty() && word.isNotEmpty()) {
+                              target[shortcut] = word
+                              count++
+                          }
+                      }
+                  }
+                  return count
+              }
+          }
           EOF
 
           cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/BanglishConverter.kt
@@ -846,11 +986,12 @@ jobs:
               private lateinit var spinnerModel: Spinner
               private lateinit var tvStatus: TextView
               private lateinit var tvMicStatus: TextView
+              private lateinit var tvDictStatus: TextView
               private lateinit var tvVersion: TextView
               private lateinit var tvUpdateStatus: TextView
               private lateinit var btnCheckUpdate: Button
 
-              private val languages = arrayOf("Bengali", "English", "Arabic", "Hindi", "Urdu", "Spanish", "French")
+              private val languages = arrayOf("Bengali", "English", "Arabic", "Urdu", "Hindi", "Spanish", "French")
               private val modes = arrayOf(
                   "Study Mode (Sentence + Pronunciation)",
                   "Poetic & Literary",
@@ -880,6 +1021,28 @@ jobs:
                   }
               }
 
+              private val importDictLauncher = registerForActivityResult(
+                  ActivityResultContracts.OpenDocument()
+              ) { uri ->
+                  if (uri != null) {
+                      mainScope.launch {
+                          val count = withContext(Dispatchers.IO) {
+                              try {
+                                  PersonalDictionaryManager.importFromUri(this@MainActivity, uri)
+                              } catch (_: Exception) {
+                                  -1
+                              }
+                          }
+                          updateStatusUI()
+                          if (count >= 0) {
+                              Toast.makeText(this@MainActivity, "Imported $count dictionary entries!", Toast.LENGTH_LONG).show()
+                          } else {
+                              Toast.makeText(this@MainActivity, "Could not read dictionary file.", Toast.LENGTH_LONG).show()
+                          }
+                      }
+                  }
+              }
+
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   setContentView(R.layout.activity_main)
@@ -890,6 +1053,7 @@ jobs:
                   spinnerModel = findViewById(R.id.spinnerModel)
                   tvStatus = findViewById(R.id.tvStatus)
                   tvMicStatus = findViewById(R.id.tvMicStatus)
+                  tvDictStatus = findViewById(R.id.tvDictStatus)
                   tvVersion = findViewById(R.id.tvVersion)
                   tvUpdateStatus = findViewById(R.id.tvUpdateStatus)
                   btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
@@ -897,6 +1061,7 @@ jobs:
                   val btnStop = findViewById<Button>(R.id.btnStop)
                   val btnEnableKeyboard = findViewById<Button>(R.id.btnEnableKeyboard)
                   val btnSelectKeyboard = findViewById<Button>(R.id.btnSelectKeyboard)
+                  val btnImportDict = findViewById<Button>(R.id.btnImportDict)
 
                   tvVersion.text = "v${getCurrentVersionName()}"
 
@@ -964,6 +1129,10 @@ jobs:
                       imm.showInputMethodPicker()
                   }
 
+                  btnImportDict.setOnClickListener {
+                      importDictLauncher.launch(arrayOf("application/zip", "text/plain", "text/comma-separated-values", "*/*"))
+                  }
+
                   btnCheckUpdate.setOnClickListener {
                       checkForGitHubUpdate(manual = true)
                   }
@@ -973,9 +1142,9 @@ jobs:
 
               private fun getCurrentVersionName(): String {
                   return try {
-                      packageManager.getPackageInfo(packageName, 0).versionName ?: "12.0"
+                      packageManager.getPackageInfo(packageName, 0).versionName ?: "13.0"
                   } catch (_: Exception) {
-                      "12.0"
+                      "13.0"
                   }
               }
 
@@ -1145,6 +1314,9 @@ jobs:
                       tvMicStatus.text = "Mic Permission: Required (Tap Enable Keyboard)"
                       tvMicStatus.setTextColor(Color.parseColor("#FBBF24"))
                   }
+
+                  val dictCount = PersonalDictionaryManager.getCount(this)
+                  tvDictStatus.text = "Personal Dictionary: $dictCount entries loaded"
               }
           }
           EOF
@@ -1171,6 +1343,7 @@ jobs:
           import android.view.View
           import android.view.inputmethod.EditorInfo
           import android.view.inputmethod.InputMethodManager
+          import android.widget.FrameLayout
           import android.widget.ImageView
           import android.widget.LinearLayout
           import android.widget.TextView
@@ -1188,16 +1361,17 @@ jobs:
 
           class MutarzimVoiceImeService : InputMethodService() {
 
-              private val voiceLanguages = listOf("Bengali", "Bengali", "Urdu", "Arabic", "English")
-              private val langCodes = listOf("BN", "BL", "UR", "AR", "EN")
-              private val spaceLabels = listOf("বাংলা", "Banglish", "اردو", "العربية", "English")
+              // 0=BL (Banglish->Bangla), 1=UR (Urdu), 2=AR (Arabic), 3=EN (English)
+              private val voiceLanguages = listOf("Bengali", "Urdu", "Arabic", "English")
+              private val langCodes = listOf("BL", "UR", "AR", "EN")
+              private val spaceLabels = listOf("Banglish", "اردو", "العربية", "English")
               private var selectedLangIdx = 0
               private var isShiftOrAlt = false
               private var isSymbolsPage = false
               private var showKeys = true
 
-              private val banglishBuffer = StringBuilder()
-              private var tvBanglishPreview: TextView? = null
+              private val wordBuffer = StringBuilder()
+              private var tvSuggestionBar: TextView? = null
 
               private var isRecording = false
               private var isProcessing = false
@@ -1208,7 +1382,22 @@ jobs:
               private var keysContainer: LinearLayout? = null
               private val langButtons = mutableListOf<TextView>()
 
-              // Continuous Backspace Handler (Gboard-style press-and-hold delete)
+              // Gboard-style Long-Press Secondary Characters (a -> @, s -> ;, q..p -> 1..0, etc.)
+              private val longPressMap = mapOf(
+                  "q" to "1", "w" to "2", "e" to "3", "r" to "4", "t" to "5",
+                  "y" to "6", "u" to "7", "i" to "8", "o" to "9", "p" to "0",
+                  "a" to "@", "s" to ";", "d" to "$", "f" to "_", "g" to "&",
+                  "h" to "-", "j" to "+", "k" to "(", "l" to ")",
+                  "z" to "*", "x" to "\"", "c" to "'", "v" to ":", "b" to "/",
+                  "n" to "!", "m" to "?",
+                  "Q" to "1", "W" to "2", "E" to "3", "R" to "4", "T" to "5",
+                  "Y" to "6", "U" to "7", "I" to "8", "O" to "9", "P" to "0",
+                  "A" to "@", "S" to ";", "D" to "$", "F" to "_", "G" to "&",
+                  "H" to "-", "J" to "+", "K" to "(", "L" to ")",
+                  "Z" to "*", "X" to "\"", "C" to "'", "V" to ":", "B" to "/",
+                  "N" to "!", "M" to "?"
+              )
+
               private val backspaceHandler = Handler(Looper.getMainLooper())
               private val repeatBackspaceRunnable = object : Runnable {
                   override fun run() {
@@ -1234,6 +1423,7 @@ jobs:
                       setPadding((6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt())
                   }
 
+                  // Single Compact Top Toolbar: BL | UR | AR | EN | [Mic] | [⌨] | [🌐]
                   val topRow = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
@@ -1251,7 +1441,7 @@ jobs:
                   for (i in langCodes.indices) {
                       val btn = TextView(this).apply {
                           text = langCodes[i]
-                          textSize = 11.5f
+                          textSize = 12f
                           gravity = Gravity.CENTER
                           setTypeface(null, Typeface.BOLD)
                           layoutParams = LinearLayout.LayoutParams(0, barHeight, 1f).apply {
@@ -1259,7 +1449,7 @@ jobs:
                           }
                           setOnClickListener {
                               if (!isRecording && !isProcessing) {
-                                  commitBanglishIfAny(addSpace = false)
+                                  commitBufferIfAny(addSpace = false)
                                   selectedLangIdx = i
                                   isShiftOrAlt = false
                                   isSymbolsPage = false
@@ -1278,7 +1468,7 @@ jobs:
                       scaleType = ImageView.ScaleType.CENTER_INSIDE
                       val pad = (6 * dp).toInt()
                       setPadding(pad, pad, pad, pad)
-                      layoutParams = LinearLayout.LayoutParams((40 * dp).toInt(), barHeight).apply {
+                      layoutParams = LinearLayout.LayoutParams((42 * dp).toInt(), barHeight).apply {
                           marginEnd = (4 * dp).toInt()
                       }
                       setOnClickListener { toggleRecording(dp) }
@@ -1291,7 +1481,7 @@ jobs:
                       scaleType = ImageView.ScaleType.CENTER_INSIDE
                       val pad = (6 * dp).toInt()
                       setPadding(pad, pad, pad, pad)
-                      layoutParams = LinearLayout.LayoutParams((34 * dp).toInt(), barHeight).apply {
+                      layoutParams = LinearLayout.LayoutParams((36 * dp).toInt(), barHeight).apply {
                           marginEnd = (4 * dp).toInt()
                       }
                       background = GradientDrawable().apply {
@@ -1310,7 +1500,7 @@ jobs:
                       scaleType = ImageView.ScaleType.CENTER_INSIDE
                       val pad = (6 * dp).toInt()
                       setPadding(pad, pad, pad, pad)
-                      layoutParams = LinearLayout.LayoutParams((34 * dp).toInt(), barHeight)
+                      layoutParams = LinearLayout.LayoutParams((36 * dp).toInt(), barHeight)
                       background = GradientDrawable().apply {
                           setColor(Color.parseColor("#1E293B"))
                           cornerRadius = 8 * dp
@@ -1323,7 +1513,8 @@ jobs:
                   topRow.addView(btnSwitch)
                   root.addView(topRow)
 
-                  val preview = TextView(this).apply {
+                  // Live Banglish & Personal Dictionary Suggestion Bar
+                  val suggestion = TextView(this).apply {
                       text = ""
                       textSize = 14f
                       setTextColor(Color.parseColor("#FDE047"))
@@ -1341,10 +1532,10 @@ jobs:
                           bottomMargin = (5 * dp).toInt()
                       }
                       visibility = View.GONE
-                      setOnClickListener { commitBanglishIfAny(addSpace = true) }
+                      setOnClickListener { commitBufferIfAny(addSpace = true) }
                   }
-                  tvBanglishPreview = preview
-                  root.addView(preview)
+                  tvSuggestionBar = suggestion
+                  root.addView(suggestion)
 
                   val grid = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
@@ -1359,14 +1550,75 @@ jobs:
                   return root
               }
 
+              private fun resolveConvertedWord(raw: String): String {
+                  // First check Gboard imported Personal Dictionary
+                  PersonalDictionaryManager.lookup(this, raw)?.let { return it }
+                  // If in BL (Banglish) mode, convert phonetically to Bangla
+                  if (selectedLangIdx == 0) {
+                      return BanglishConverter.convert(raw)
+                  }
+                  return raw
+              }
+
+              private fun updateSuggestionBar() {
+                  val bar = tvSuggestionBar ?: return
+                  if (wordBuffer.isEmpty()) {
+                      bar.visibility = View.GONE
+                      return
+                  }
+                  val raw = wordBuffer.toString()
+                  val dictMatch = PersonalDictionaryManager.lookup(this, raw)
+
+                  if (selectedLangIdx == 0) {
+                      val bn = dictMatch ?: BanglishConverter.convert(raw)
+                      bar.text = "$raw  ➜  $bn"
+                      bar.visibility = View.VISIBLE
+                      currentInputConnection?.setComposingText(bn, 1)
+                  } else if (selectedLangIdx == 3 && dictMatch != null) {
+                      // In English mode, show Personal Dictionary expansion suggestion when matched
+                      bar.text = "$raw  ➜  $dictMatch"
+                      bar.visibility = View.VISIBLE
+                  } else {
+                      bar.visibility = View.GONE
+                  }
+              }
+
+              private fun commitBufferIfAny(addSpace: Boolean) {
+                  if (wordBuffer.isNotEmpty()) {
+                      val raw = wordBuffer.toString()
+                      wordBuffer.clear()
+                      if (selectedLangIdx == 0) {
+                          val converted = resolveConvertedWord(raw)
+                          currentInputConnection?.commitText(if (addSpace) "$converted " else converted, 1)
+                      } else if (selectedLangIdx == 3) {
+                          val dictMatch = PersonalDictionaryManager.lookup(this, raw)
+                          if (dictMatch != null && addSpace) {
+                              // Replace typed shortcut with Personal Dictionary word
+                              currentInputConnection?.deleteSurroundingText(raw.length, 0)
+                              currentInputConnection?.commitText("$dictMatch ", 1)
+                          } else if (addSpace) {
+                              currentInputConnection?.commitText(" ", 1)
+                          }
+                      } else if (addSpace) {
+                          currentInputConnection?.commitText(" ", 1)
+                      }
+                      tvSuggestionBar?.visibility = View.GONE
+                  } else if (addSpace) {
+                      currentInputConnection?.commitText(" ", 1)
+                  }
+              }
+
               private fun performSingleBackspace() {
-                  if (selectedLangIdx == 1 && banglishBuffer.isNotEmpty()) {
-                      banglishBuffer.deleteCharAt(banglishBuffer.length - 1)
-                      if (banglishBuffer.isEmpty()) {
-                          currentInputConnection?.setComposingText("", 1)
-                          tvBanglishPreview?.visibility = View.GONE
+                  if (wordBuffer.isNotEmpty()) {
+                      wordBuffer.deleteCharAt(wordBuffer.length - 1)
+                      if (selectedLangIdx != 0) {
+                          currentInputConnection?.deleteSurroundingText(1, 0)
+                      }
+                      if (wordBuffer.isEmpty()) {
+                          if (selectedLangIdx == 0) currentInputConnection?.setComposingText("", 1)
+                          tvSuggestionBar?.visibility = View.GONE
                       } else {
-                          updateBanglishPreview()
+                          updateSuggestionBar()
                       }
                   } else {
                       val ic = currentInputConnection ?: return
@@ -1376,30 +1628,6 @@ jobs:
                       } else {
                           ic.deleteSurroundingText(1, 0)
                       }
-                  }
-              }
-
-              private fun updateBanglishPreview() {
-                  val preview = tvBanglishPreview ?: return
-                  if (selectedLangIdx == 1 && banglishBuffer.isNotEmpty()) {
-                      val raw = banglishBuffer.toString()
-                      val bn = BanglishConverter.convert(raw)
-                      preview.text = "$raw  ➜  $bn"
-                      preview.visibility = View.VISIBLE
-                      currentInputConnection?.setComposingText(bn, 1)
-                  } else {
-                      preview.visibility = View.GONE
-                  }
-              }
-
-              private fun commitBanglishIfAny(addSpace: Boolean) {
-                  if (banglishBuffer.isNotEmpty()) {
-                      val bn = BanglishConverter.convert(banglishBuffer.toString())
-                      banglishBuffer.clear()
-                      currentInputConnection?.commitText(if (addSpace) "$bn " else bn, 1)
-                      tvBanglishPreview?.visibility = View.GONE
-                  } else if (addSpace) {
-                      currentInputConnection?.commitText(" ", 1)
                   }
               }
 
@@ -1413,21 +1641,7 @@ jobs:
                   }
                   return when (selectedLangIdx) {
                       0 -> if (!isShiftOrAlt) {
-                          listOf(
-                              listOf("ক", "খ", "গ", "ঘ", "চ", "ছ", "জ", "ঝ", "ট", "ঠ"),
-                              listOf("ড", "ঢ", "ণ", "ত", "থ", "দ", "ধ", "ন", "প", "ফ"),
-                              listOf("ব", "ভ", "ম", "য", "র", "ল", "শ", "স", "হ", "য়"),
-                              listOf("া", "ি", "ী", "ু", "ূ", "ে", "ৈ", "ো", "্")
-                          )
-                      } else {
-                          listOf(
-                              listOf("অ", "আ", "ই", "ঈ", "উ", "ঊ", "এ", "ঐ", "ও", "ঔ"),
-                              listOf("ঙ", "ঞ", "ষ", "ড়", "ঢ়", "ৎ", "ঃ", "ঁ", "ৃ", "ৌ"),
-                              listOf("১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯", "০"),
-                              listOf("ং", "।", "?", "!", "-", "(", ")")
-                          )
-                      }
-                      1 -> if (!isShiftOrAlt) {
+                          // BL (Banglish QWERTY)
                           listOf(
                               listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
                               listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
@@ -1440,7 +1654,8 @@ jobs:
                               listOf("Z", "X", "C", "V", "B", "N", "M")
                           )
                       }
-                      2 -> if (!isShiftOrAlt) {
+                      1 -> if (!isShiftOrAlt) {
+                          // Urdu
                           listOf(
                               listOf("ق", "و", "ع", "ر", "ت", "ے", "ء", "ی", "ہ", "پ"),
                               listOf("ا", "س", "د", "ف", "گ", "ح", "ج", "ک", "ل", "م"),
@@ -1454,7 +1669,8 @@ jobs:
                               listOf("۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹", "۰")
                           )
                       }
-                      3 -> if (!isShiftOrAlt) {
+                      2 -> if (!isShiftOrAlt) {
+                          // Arabic
                           listOf(
                               listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح"),
                               listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك"),
@@ -1469,6 +1685,7 @@ jobs:
                           )
                       }
                       else -> if (!isShiftOrAlt) {
+                          // English Gboard QWERTY
                           listOf(
                               listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
                               listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
@@ -1490,7 +1707,7 @@ jobs:
                   container.removeAllViews()
 
                   val rows = getKeyRows()
-                  val keyHeight = if (rows.size >= 4) (38 * dp).toInt() else (43 * dp).toInt()
+                  val keyHeight = if (rows.size >= 4) (38 * dp).toInt() else (44 * dp).toInt()
 
                   for (rowIdx in rows.indices) {
                       val row = rows[rowIdx]
@@ -1509,7 +1726,7 @@ jobs:
 
                       if (isLastLetterRow) {
                           val shiftBtn = TextView(this).apply {
-                              text = if (isSymbolsPage) "=\\<" else if (selectedLangIdx == 1 || selectedLangIdx == 4) "⇧" else "1/2"
+                              text = if (isSymbolsPage) "=\\<" else if (selectedLangIdx == 0 || selectedLangIdx == 3) "⇧" else "1/2"
                               textSize = 15f
                               setTypeface(null, Typeface.BOLD)
                               setTextColor(if (isShiftOrAlt) Color.parseColor("#38BDF8") else Color.parseColor("#E2E8F0"))
@@ -1531,11 +1748,9 @@ jobs:
                       }
 
                       for (ch in row) {
-                          val keyBtn = TextView(this).apply {
-                              text = ch
-                              textSize = if (selectedLangIdx == 1 || selectedLangIdx == 4) 17f else 17.5f
-                              setTextColor(Color.WHITE)
-                              gravity = Gravity.CENTER
+                          val secondaryChar = if (!isSymbolsPage) longPressMap[ch] else null
+
+                          val keyCell = FrameLayout(this).apply {
                               background = GradientDrawable().apply {
                                   setColor(Color.parseColor("#273244"))
                                   cornerRadius = 7 * dp
@@ -1544,20 +1759,64 @@ jobs:
                                   marginStart = (2 * dp).toInt()
                                   marginEnd = (2 * dp).toInt()
                               }
-                              setOnClickListener {
-                                  if (selectedLangIdx == 1 && !isSymbolsPage && ch[0].isLetter()) {
-                                      banglishBuffer.append(ch)
-                                      updateBanglishPreview()
-                                  } else {
-                                      commitBanglishIfAny(addSpace = false)
+                              isClickable = true
+                              isLongClickable = true
+                          }
+
+                          val mainLabel = TextView(this).apply {
+                              text = ch
+                              textSize = if (selectedLangIdx == 0 || selectedLangIdx == 3) 17.5f else 18f
+                              setTextColor(Color.WHITE)
+                              gravity = Gravity.CENTER
+                              layoutParams = FrameLayout.LayoutParams(
+                                  FrameLayout.LayoutParams.MATCH_PARENT,
+                                  FrameLayout.LayoutParams.MATCH_PARENT
+                              )
+                          }
+                          keyCell.addView(mainLabel)
+
+                          // Subtle Gboard top-right hint label (@ on a, ; on s, 1-0 on top row)
+                          if (secondaryChar != null) {
+                              val hintLabel = TextView(this).apply {
+                                  text = secondaryChar
+                                  textSize = 9.5f
+                                  setTextColor(if (ch.equals("a", true) || ch.equals("s", true)) Color.parseColor("#38BDF8") else Color.parseColor("#94A3B8"))
+                                  setPadding(0, (2 * dp).toInt(), (4 * dp).toInt(), 0)
+                                  layoutParams = FrameLayout.LayoutParams(
+                                      FrameLayout.LayoutParams.WRAP_CONTENT,
+                                      FrameLayout.LayoutParams.WRAP_CONTENT,
+                                      Gravity.TOP or Gravity.END
+                                  )
+                              }
+                              keyCell.addView(hintLabel)
+                          }
+
+                          keyCell.setOnClickListener {
+                              if (!isSymbolsPage && ch[0].isLetter() && (selectedLangIdx == 0 || selectedLangIdx == 3)) {
+                                  wordBuffer.append(ch)
+                                  if (selectedLangIdx == 3) {
                                       currentInputConnection?.commitText(ch, 1)
                                   }
+                                  updateSuggestionBar()
+                              } else {
+                                  commitBufferIfAny(addSpace = false)
+                                  currentInputConnection?.commitText(ch, 1)
                               }
                           }
-                          rowLayout.addView(keyBtn)
+
+                          if (secondaryChar != null) {
+                              keyCell.setOnLongClickListener {
+                                  commitBufferIfAny(addSpace = false)
+                                  currentInputConnection?.commitText(secondaryChar, 1)
+                                  keyCell.alpha = 0.6f
+                                  keyCell.postDelayed({ keyCell.alpha = 1.0f }, 120L)
+                                  true
+                              }
+                          }
+
+                          rowLayout.addView(keyCell)
                       }
 
-                      // Gboard-style Continuous Press-and-Hold Backspace
                       if (isLastLetterRow) {
                           val backBtn = TextView(this).apply {
                               text = "⌫"
@@ -1596,6 +1855,7 @@ jobs:
                       container.addView(rowLayout)
                   }
 
+                  // Gboard Bottom Row: [?123]  [,]  [  Space  ]  [.]  [↵]
                   val bottomRow = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
@@ -1629,29 +1889,29 @@ jobs:
                   }
 
                   bottomRow.addView(makeGboardKey(if (isSymbolsPage) "ABC" else "?123", 1.35f, "#1E293B", "#E2E8F0", 13f, 21f) {
-                      commitBanglishIfAny(addSpace = false)
+                      commitBufferIfAny(addSpace = false)
                       isSymbolsPage = !isSymbolsPage
                       rebuildKeyGrid(dp)
                   })
 
-                  val commaChar = if (selectedLangIdx == 2 || selectedLangIdx == 3) "،" else ","
+                  val commaChar = if (selectedLangIdx == 1 || selectedLangIdx == 2) "،" else ","
                   bottomRow.addView(makeGboardKey(commaChar, 0.9f, "#273244", "#FFFFFF", 18f, 8f) {
-                      commitBanglishIfAny(addSpace = false)
+                      commitBufferIfAny(addSpace = false)
                       currentInputConnection?.commitText(commaChar, 1)
                   })
 
                   bottomRow.addView(makeGboardKey(spaceLabels[selectedLangIdx], 3.8f, "#273244", "#CBD5E1", 13.5f, 8f) {
-                      commitBanglishIfAny(addSpace = true)
+                      commitBufferIfAny(addSpace = true)
                   })
 
-                  val periodChar = if (selectedLangIdx == 0 || selectedLangIdx == 1) "।" else if (selectedLangIdx == 2) "۔" else "."
+                  val periodChar = if (selectedLangIdx == 0) "।" else if (selectedLangIdx == 1) "۔" else "."
                   bottomRow.addView(makeGboardKey(periodChar, 0.9f, "#273244", "#FFFFFF", 18f, 8f) {
-                      commitBanglishIfAny(addSpace = false)
+                      commitBufferIfAny(addSpace = false)
                       currentInputConnection?.commitText(periodChar, 1)
                   })
 
                   bottomRow.addView(makeGboardKey("↵", 1.35f, "#4F46E5", "#FFFFFF", 18f, 21f) {
-                      commitBanglishIfAny(addSpace = false)
+                      commitBufferIfAny(addSpace = false)
                       val ic = currentInputConnection ?: return@makeGboardKey
                       val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
                       if (action == EditorInfo.IME_ACTION_SEND || action == EditorInfo.IME_ACTION_SEARCH || action == EditorInfo.IME_ACTION_GO) {
@@ -1722,7 +1982,7 @@ jobs:
 
               private fun toggleRecording(dp: Float) {
                   if (isProcessing) return
-                  commitBanglishIfAny(addSpace = false)
+                  commitBufferIfAny(addSpace = false)
 
                   if (!isRecording) {
                       if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -1812,12 +2072,11 @@ jobs:
                       return Pair(null, "Audio read failed")
                   }
 
-                  // Upgraded Smart-Polish Prompt for fast, well-structured, grammatically clean output
                   val prompt = """
                       Listen carefully to this voice recording and convert it into clean, polished, well-structured, perfectly punctuated $targetLang.
                       Rules:
                       1. Automatically remove filler words, stutters, hesitations, and repetitions.
-                      2. Fix grammar, spelling, and sentence flow so the message reads smoothly and naturally (like a well-written message).
+                      2. Fix grammar, spelling, and sentence flow so the message reads smoothly and naturally.
                       3. If spoken in $targetLang, polish and refine it cleanly in $targetLang.
                       4. If spoken in another language (e.g., Bengali, Urdu, Arabic, or English), translate and polish it naturally into $targetLang.
                       5. Add proper punctuation (। , ? ! ، ؟ .).
@@ -1913,12 +2172,14 @@ jobs:
           import android.text.SpannableStringBuilder
           import android.text.Spanned
           import android.text.style.ForegroundColorSpan
+          import android.text.style.StyleSpan
           import android.util.Base64
           import android.view.*
           import android.view.accessibility.AccessibilityEvent
           import android.view.accessibility.AccessibilityNodeInfo
           import android.view.accessibility.AccessibilityWindowInfo
           import android.view.animation.DecelerateInterpolator
+          import android.view.inputmethod.EditorInfo
           import android.widget.*
           import kotlinx.coroutines.*
           import okhttp3.*
@@ -1943,6 +2204,8 @@ jobs:
               private lateinit var windowManager: WindowManager
               private var floatingIconView: ImageView? = null
               private var iconParams: WindowManager.LayoutParams? = null
+              private var tapMenuOverlayView: View? = null
+              private var dictionaryOverlayView: View? = null
               private var selectionOverlayView: View? = null
               private var studyPanelView: View? = null
               private var quickChatOverlayView: View? = null
@@ -1958,6 +2221,13 @@ jobs:
               private var modeIdx = 0
               private var modelPrefIdx = 0
               private var isTranslating = false
+
+              // State for Study Panel & Difficult Words Extraction
+              private var currentFullTranslation = ""
+              private var currentWordsList = ""
+              private var showingWordsView = false
+
+              private val quickTargetLangs = listOf("Bengali", "English", "Arabic", "Urdu")
 
               private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
               private val httpClient = OkHttpClient.Builder()
@@ -2011,6 +2281,8 @@ jobs:
               }
 
               fun hideFloatingLens() {
+                  removeTapMenuOverlay()
+                  removeDictionaryOverlay()
                   removeSelectionOverlay()
                   removeStudyPanel()
                   removeQuickChatOverlay()
@@ -2057,6 +2329,7 @@ jobs:
                               initialTouchX = event.rawX
                               initialTouchY = event.rawY
                               removeQuickChatOverlay()
+                              removeTapMenuOverlay()
                               icon.alpha = 1.0f
                               icon.scaleX = 1.12f
                               icon.scaleY = 1.12f
@@ -2078,15 +2351,15 @@ jobs:
                               val edgeZone = (screenWidth * 0.13f).toInt()
 
                               if (dist < 22) {
+                                  // Single Tap -> Show 2 Options: Drag (Highlight) & Dictionary
                                   animateIconToDock()
-                                  if (!isTranslating) {
-                                      showLiveHighlightOverlay()
-                                  }
+                                  showTapChoiceMenu()
                               } else if (dropX <= edgeZone || dropX >= screenWidth - edgeZone) {
                                   isDockedRight = dropX >= screenWidth / 2
                                   dockY = dropY.coerceIn(120, screenHeight - iconSizePx - 140)
                                   animateIconToDock()
                               } else {
+                                  // Direct Drag & Drop on chat message -> Instant In-Place Translation
                                   animateIconToDock()
                                   if (!isTranslating) {
                                       instantChatTranslateAt(dropX, dropY)
@@ -2125,6 +2398,354 @@ jobs:
                   }
               }
 
+              // ============================================================
+              // PART 1: TAP MENU (2 OPTIONS: DRAG & DICTIONARY)
+              // ============================================================
+              @SuppressLint("ClickableViewAccessibility")
+              private fun showTapChoiceMenu() {
+                  removeTapMenuOverlay()
+                  val dp = resources.displayMetrics.density
+
+                  val container = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding((10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt())
+                      background = GradientDrawable().apply {
+                          setColor(Color.parseColor("#FA0F172A"))
+                          cornerRadius = 18 * dp
+                          setStroke((1.5f * dp).toInt(), Color.parseColor("#38BDF8"))
+                      }
+                      elevation = 20f
+                  }
+
+                  fun makeMenuOption(label: String, bgHex: String, onClick: () -> Unit): TextView {
+                      return TextView(this).apply {
+                          text = label
+                          textSize = 14f
+                          setTypeface(null, Typeface.BOLD)
+                          setTextColor(Color.WHITE)
+                          gravity = Gravity.CENTER
+                          setPadding((18 * dp).toInt(), (10 * dp).toInt(), (18 * dp).toInt(), (10 * dp).toInt())
+                          background = GradientDrawable().apply {
+                              setColor(Color.parseColor(bgHex))
+                              cornerRadius = 12 * dp
+                          }
+                          setOnClickListener {
+                              removeTapMenuOverlay()
+                              onClick()
+                          }
+                      }
+                  }
+
+                  val btnDrag = makeMenuOption("✂  Drag", "#4F46E5") {
+                      if (!isTranslating) {
+                          showLiveHighlightOverlay()
+                      }
+                  }
+                  btnDrag.layoutParams = LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT,
+                      LinearLayout.LayoutParams.WRAP_CONTENT
+                  ).apply {
+                      bottomMargin = (8 * dp).toInt()
+                  }
+                  container.addView(btnDrag)
+
+                  val btnDict = makeMenuOption("📖  Dictionary", "#0EA5E9") {
+                      showDictionaryOverlay()
+                  }
+                  btnDict.layoutParams = LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT,
+                      LinearLayout.LayoutParams.WRAP_CONTENT
+                  )
+                  container.addView(btnDict)
+
+                  container.setOnTouchListener { _, event ->
+                      if (event.action == MotionEvent.ACTION_OUTSIDE) {
+                          removeTapMenuOverlay()
+                          true
+                      } else {
+                          false
+                      }
+                  }
+
+                  val menuX = if (isDockedRight) {
+                      (screenWidth - (195 * dp).toInt()).coerceAtLeast(24)
+                  } else {
+                      (36 * dp).toInt()
+                  }
+                  val menuY = (dockY - (20 * dp).toInt()).coerceIn((80 * dp).toInt(), screenHeight - (220 * dp).toInt())
+
+                  val params = WindowManager.LayoutParams(
+                      (165 * dp).toInt(),
+                      WindowManager.LayoutParams.WRAP_CONTENT,
+                      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                          WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                          WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+                      PixelFormat.TRANSLUCENT
+                  ).apply {
+                      gravity = Gravity.TOP or Gravity.START
+                      x = menuX
+                      y = menuY
+                  }
+
+                  tapMenuOverlayView = container
+                  windowManager.addView(container, params)
+              }
+
+              private fun removeTapMenuOverlay() {
+                  tapMenuOverlayView?.let {
+                      try { windowManager.removeView(it) } catch (_: Exception) {}
+                  }
+                  tapMenuOverlayView = null
+              }
+
+              // ============================================================
+              // PART 2: 4-WAY BANGLA DICTIONARY (EN / AR / SAUDI LOCAL / UR)
+              // ============================================================
+              private fun showDictionaryOverlay() {
+                  removeDictionaryOverlay()
+                  removeStudyPanel()
+                  removeQuickChatOverlay()
+                  loadPrefs()
+
+                  val dp = resources.displayMetrics.density
+                  val container = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt())
+                      background = GradientDrawable().apply {
+                          setColor(Color.parseColor("#FA0F172A"))
+                          cornerRadius = 20 * dp
+                          setStroke((1.5f * dp).toInt(), Color.parseColor("#38BDF8"))
+                      }
+                      elevation = 24f
+                  }
+
+                  // Header
+                  val header = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      setPadding(0, 0, 0, (10 * dp).toInt())
+                  }
+
+                  val tvTitle = TextView(this).apply {
+                      text = "Mutarzim Dictionary"
+                      setTextColor(Color.parseColor("#38BDF8"))
+                      textSize = 15.5f
+                      setTypeface(null, Typeface.BOLD)
+                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+                  header.addView(tvTitle)
+
+                  var latestDictResult = ""
+                  val btnCopy = TextView(this).apply {
+                      text = "Copy"
+                      setTextColor(Color.WHITE)
+                      textSize = 12f
+                      setTypeface(null, Typeface.BOLD)
+                      setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
+                      background = GradientDrawable().apply {
+                          setColor(Color.parseColor("#1E293B"))
+                          cornerRadius = 9 * dp
+                      }
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.WRAP_CONTENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT
+                      ).apply {
+                          marginEnd = (8 * dp).toInt()
+                      }
+                      setOnClickListener {
+                          if (latestDictResult.isNotEmpty()) {
+                              val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                              clipboard.setPrimaryClip(ClipData.newPlainText("Mutarzim Dictionary", latestDictResult))
+                              Toast.makeText(this@MutarzimAccessibilityService, "Copied!", Toast.LENGTH_SHORT).show()
+                          }
+                      }
+                  }
+                  header.addView(btnCopy)
+
+                  val btnClose = TextView(this).apply {
+                      text = "✕"
+                      setTextColor(Color.WHITE)
+                      textSize = 15f
+                      setTypeface(null, Typeface.BOLD)
+                      gravity = Gravity.CENTER
+                      background = GradientDrawable().apply {
+                          setColor(Color.parseColor("#DC2626"))
+                          shape = GradientDrawable.OVAL
+                      }
+                      layoutParams = LinearLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt())
+                      setOnClickListener { removeDictionaryOverlay() }
+                  }
+                  header.addView(btnClose)
+                  container.addView(header)
+
+                  // Search Input Row
+                  val searchRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT
+                      ).apply {
+                          bottomMargin = (10 * dp).toInt()
+                      }
+                  }
+
+                  val etWord = EditText(this).apply {
+                      hint = "বাংলা শব্দ লিখুন..."
+                      setHintTextColor(Color.parseColor("#64748B"))
+                      setTextColor(Color.WHITE)
+                      textSize = 15f
+                      isSingleLine = true
+                      imeOptions = EditorInfo.IME_ACTION_SEARCH
+                      setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
+                      background = GradientDrawable().apply {
+                          setColor(Color.parseColor("#1E293B"))
+                          cornerRadius = 12 * dp
+                          setStroke((1 * dp).toInt(), Color.parseColor("#4F46E5"))
+                      }
+                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                          marginEnd = (8 * dp).toInt()
+                      }
+                  }
+                  searchRow.addView(etWord)
+
+                  val tvResult = TextView(this).apply {
+                      text = "বাংলায় যেকোনো শব্দ বা বাক্য লিখে Search দিন—English, Arabic, Saudi Local এবং Urdu অর্থ ও উচ্চারণ চলে আসবে।"
+                      setTextColor(Color.parseColor("#94A3B8"))
+                      textSize = 14.5f
+                      setLineSpacing(5f, 1.2f)
+                  }
+
+                  fun performLookup() {
+                      val query = etWord.text.toString().trim()
+                      if (query.isEmpty()) return
+                      loadPrefs()
+                      if (apiKeys.isEmpty()) {
+                          tvResult.text = "Please enter your API Key in Mutarzim app."
+                          return
+                      }
+                      tvResult.setTextColor(Color.parseColor("#38BDF8"))
+                      tvResult.text = "Searching 4 languages for \"$query\"..."
+
+                      serviceScope.launch {
+                          val output = withContext(Dispatchers.IO) {
+                              queryFourWayDictionary(query)
+                          }
+                          latestDictResult = output
+                          tvResult.setTextColor(Color.WHITE)
+                          tvResult.text = formatDictionaryText(output)
+                      }
+                  }
+
+                  etWord.setOnEditorActionListener { _, actionId, _ ->
+                      if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
+                          performLookup()
+                          true
+                      } else {
+                          false
+                      }
+                  }
+
+                  val btnSearch = TextView(this).apply {
+                      text = "Search"
+                      setTextColor(Color.WHITE)
+                      textSize = 14f
+                      setTypeface(null, Typeface.BOLD)
+                      gravity = Gravity.CENTER
+                      setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
+                      background = GradientDrawable().apply {
+                          setColor(Color.parseColor("#4F46E5"))
+                          cornerRadius = 12 * dp
+                      }
+                      setOnClickListener { performLookup() }
+                  }
+                  searchRow.addView(btnSearch)
+                  container.addView(searchRow)
+
+                  val scrollView = ScrollView(this).apply {
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          (screenHeight * 0.34f).toInt()
+                      )
+                  }
+                  scrollView.addView(tvResult)
+                  container.addView(scrollView)
+
+                  // Focusable overlay so keyboard pops up cleanly when tapping EditText
+                  val params = WindowManager.LayoutParams(
+                      (screenWidth * 0.92f).toInt(),
+                      WindowManager.LayoutParams.WRAP_CONTENT,
+                      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                      WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                      PixelFormat.TRANSLUCENT
+                  ).apply {
+                      gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                      y = (54 * dp).toInt()
+                      softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
+                  }
+
+                  dictionaryOverlayView = container
+                  windowManager.addView(container, params)
+                  etWord.requestFocus()
+              }
+
+              private fun removeDictionaryOverlay() {
+                  dictionaryOverlayView?.let {
+                      try { windowManager.removeView(it) } catch (_: Exception) {}
+                  }
+                  dictionaryOverlayView = null
+              }
+
+              private fun queryFourWayDictionary(banglaWord: String): String {
+                  val prompt = """
+                      You are an expert multilingual dictionary for a Bengali speaker working and studying with Arabic, Saudi dialect, Urdu, and English.
+                      For the given Bengali word or phrase: "$banglaWord"
+                      Provide the exact, natural equivalents in all 4 sections below using this STRICT format:
+
+                      🇬🇧 English:
+                      • [Primary English word/phrase] (secondary common synonyms if useful)
+
+                      🇸🇦 Saudi Local (Ammiya):
+                      • [Authentic everyday Saudi spoken word/phrase in Arabic script] — [English pronunciation]
+
+                      🕌 Arabic (Standard / Fusha):
+                      • [Standard Modern/Classical Arabic word in Arabic script] — [English pronunciation]
+
+                      🇵🇰 Urdu:
+                      • [Natural Urdu word/phrase in Urdu script] — [English pronunciation]
+
+                      Rules:
+                      - Make sure the Saudi Local section gives the real spoken Hijazi/Najdi word used daily in Saudi Arabia (e.g., فلوس, الحين, شلون/كيف, ابغى, تمام, زين, مافي).
+                      - Keep each section concise, accurate, and easy to read. No extra intro or outro.
+                  """.trimIndent()
+
+                  return callGeminiTextMultiKey(prompt) ?: "Could not fetch dictionary result. Check internet or API key."
+              }
+
+              private fun formatDictionaryText(raw: String): CharSequence {
+                  val ssb = SpannableStringBuilder()
+                  val lines = raw.split("\n")
+                  for (i in lines.indices) {
+                      val line = lines[i]
+                      val trimmed = line.trim()
+                      val start = ssb.length
+                      ssb.append(line)
+                      val end = ssb.length
+                      if (trimmed.endsWith(":") && !trimmed.startsWith("•")) {
+                          ssb.setSpan(ForegroundColorSpan(Color.parseColor("#38BDF8")), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                          ssb.setSpan(StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                      } else if (trimmed.startsWith("•")) {
+                          ssb.setSpan(ForegroundColorSpan(Color.WHITE), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                      }
+                      if (i < lines.lastIndex) ssb.append("\n")
+                  }
+                  return ssb
+              }
+
+              // ============================================================
+              // PART 3: INSTANT DRAG-TO-CHAT TRANSLATION
+              // ============================================================
               private data class FoundTextNode(val text: String, val bounds: Rect)
 
               private fun findTextNodeAt(x: Int, y: Int): FoundTextNode? {
@@ -2194,7 +2815,7 @@ jobs:
 
               private fun translateChatTextFast(text: String): String {
                   if (apiKeys.isNotEmpty() && modeIdx != 3) {
-                      val prompt = "Translate this chat message into natural, conversational $targetLang. Output ONLY the translation:\n$text"
+                      val prompt = "Translate this message accurately and naturally into $targetLang. Output ONLY the translation:\n$text"
                       val res = callGeminiTextMultiKey(prompt)
                       if (res != null) return res
                   }
@@ -2222,6 +2843,7 @@ jobs:
                                   })
                                   put("generationConfig", JSONObject().apply {
                                       put("temperature", 0.2)
+                                      put("maxOutputTokens", 2048)
                                   })
                               }
                               val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key"
@@ -2353,6 +2975,9 @@ jobs:
                   quickChatOverlayView = null
               }
 
+              // ============================================================
+              // PART 4: LIVE HIGHLIGHT & STUDY PANEL + DIFFICULT WORDS
+              // ============================================================
               private inner class HighlightCanvasView(
                   context: Context,
                   private val onRegionSelected: (Rect) -> Unit
@@ -2437,6 +3062,7 @@ jobs:
               private fun showLiveHighlightOverlay() {
                   removeSelectionOverlay()
                   removeQuickChatOverlay()
+                  removeDictionaryOverlay()
                   floatingIconView?.visibility = View.INVISIBLE
 
                   val dp = resources.displayMetrics.density
@@ -2467,11 +3093,11 @@ jobs:
                   }
 
                   val tvHint = TextView(this).apply {
-                      text = "Drag to highlight area"
+                      text = "Drag to highlight (➜ $targetLang)"
                       setTextColor(Color.WHITE)
-                      textSize = 13f
+                      textSize = 12.5f
                       setTypeface(null, Typeface.BOLD)
-                      setPadding(0, 0, (12 * dp).toInt(), 0)
+                      setPadding(0, 0, (10 * dp).toInt(), 0)
                   }
                   topBar.addView(tvHint)
 
@@ -2599,6 +3225,9 @@ jobs:
                                   if (quickOverlayRect != null) {
                                       showQuickChatOverlay("Translating...", quickOverlayRect, isLoading = true)
                                   } else {
+                                      currentFullTranslation = ""
+                                      currentWordsList = ""
+                                      showingWordsView = false
                                       showStudyPanel("Translating selected area...", isLoading = true)
                                   }
 
@@ -2610,6 +3239,9 @@ jobs:
                                       if (quickOverlayRect != null) {
                                           showQuickChatOverlay(translatedText, quickOverlayRect, isLoading = false)
                                       } else {
+                                          currentFullTranslation = translatedText
+                                          currentWordsList = ""
+                                          showingWordsView = false
                                           showStudyPanel(translatedText, isLoading = false)
                                       }
                                       isTranslating = false
@@ -2627,37 +3259,33 @@ jobs:
               }
 
               private fun buildSystemInstruction(): String {
+                  val targetIsUrduOrArabic = (targetLang == "Urdu" || targetLang == "Arabic")
                   return when (modeIdx) {
                       0 -> """
-                          You are a master scholarly book translator translating Urdu, Arabic, English, or other texts into deeply natural, fluent, eloquent $targetLang.
+                          You are a master multilingual book & document translator translating text from any language (including Bengali, Urdu, Arabic, English) into deeply natural, fluent, eloquent $targetLang.
                           STRICT MANDATORY OUTPUT FORMAT (Sentence-by-Sentence):
                           For EVERY single sentence in the image:
                           Line 1: Exact original sentence.
-                          Line 2 (ONLY if the sentence is Urdu or Arabic): Start with "• " followed by clear English pronunciation (Latin transliteration).
-                          Line 3 (MANDATORY FOR EVERY SENTENCE — NEVER SKIP): Start with "➜ " followed by its smooth, deeply accurate, literary $targetLang translation.
-
-                          Example for Urdu/Arabic (follow this exact 3-line pattern):
-                          اللہ تعالیٰ اپنے خاص بندوں کو نورِ بصیرت عطا فرماتے ہیں۔
-                          • Allah Ta'ala apne khaas bandon ko noor-e-basirat ata farmate hain.
-                          ➜ আল্লাহ তাআলা তাঁর বিশেষ বান্দাদের অন্তর্দৃষ্টির নূর দান করেন।
+                          Line 2 (ONLY if EITHER the original sentence OR $targetLang is Urdu or Arabic): Start with "• " followed by clear English pronunciation (Latin transliteration so a student can read the Urdu/Arabic aloud).
+                          Line 3 (MANDATORY FOR EVERY SENTENCE — NEVER SKIP): Start with "➜ " followed by its smooth, deeply accurate, natural $targetLang translation.
 
                           CRITICAL RULES:
-                          - NEVER output pronunciation without the "➜ " $targetLang translation immediately beneath it.
-                          - NEVER do stiff word-for-word translation; write like a skilled published $targetLang book author.
+                          - NEVER omit the "➜ " $targetLang translation line.
+                          - If the source is Bengali and target is $targetLang ($targetLang), translate into fluent, idiomatic $targetLang.
                           - Leave ONE blank line between each sentence block.
                           - No intro, no markdown bolding, no extra notes.
                       """.trimIndent()
                       1 -> """
-                          You are a master literary book translator rendering text into deeply natural, eloquent, heartfelt $targetLang.
-                          - If the source text is Urdu or Arabic, ALWAYS output BOTH:
+                          You are a master literary translator rendering text into deeply natural, eloquent $targetLang.
+                          - If the source text or $targetLang is Urdu or Arabic, ALWAYS output BOTH:
                             1) "• " + clear English pronunciation on one line
                             2) "➜ " + rich, natural $targetLang translation on the very next line (NEVER skip the $targetLang translation!).
-                          - For other languages, output ONLY the natural $targetLang translation.
+                          - Otherwise, output ONLY the natural $targetLang translation.
                           - No intro, no labels, no quotes.
                       """.trimIndent()
                       else -> """
                           Read all text in the image accurately and translate it into clear, natural $targetLang.
-                          If the text is Urdu or Arabic, output BOTH "• " English pronunciation AND "➜ " $targetLang translation right below it.
+                          ${if (targetIsUrduOrArabic) "Include English pronunciation starting with • on one line, and ➜ $targetLang translation on the next line." else "If source text is Urdu or Arabic, include • English pronunciation before ➜ $targetLang translation."}
                           Never omit the $targetLang translation. No intro or notes.
                       """.trimIndent()
                   }
@@ -2771,7 +3399,7 @@ jobs:
                   return ssb
               }
 
-              // Clean Persistent Bottom 2/3 Study Panel — No model name shown
+              // Persistent Bottom 2/3 Study Panel with Target Lang Switcher + [Words] left of [Copy] [✕]
               private fun showStudyPanel(text: String, isLoading: Boolean) {
                   removeStudyPanel()
 
@@ -2780,7 +3408,7 @@ jobs:
 
                   val container = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt())
+                      setPadding((14 * dp).toInt(), (11 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt())
                       background = GradientDrawable().apply {
                           setColor(Color.parseColor("#FA0F172A"))
                           cornerRadii = floatArrayOf(22 * dp, 22 * dp, 22 * dp, 22 * dp, 0f, 0f, 0f, 0f)
@@ -2795,22 +3423,119 @@ jobs:
                       setPadding(0, 0, 0, (10 * dp).toInt())
                   }
 
+                  // Left: Title + Tap-to-Cycle Target Language Chip
+                  val leftBox = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+
                   val tvTitle = TextView(this).apply {
                       this.text = "Mutarzim"
                       setTextColor(Color.parseColor("#38BDF8"))
-                      textSize = 16f
+                      textSize = 15f
                       setTypeface(null, Typeface.BOLD)
-                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.WRAP_CONTENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT
+                      ).apply {
+                          marginEnd = (6 * dp).toInt()
+                      }
                   }
-                  header.addView(tvTitle)
+                  leftBox.addView(tvTitle)
+
+                  val btnLangChip = TextView(this).apply {
+                      this.text = "➜ $targetLang"
+                      setTextColor(Color.parseColor("#E2E8F0"))
+                      textSize = 11f
+                      setTypeface(null, Typeface.BOLD)
+                      setPadding((8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt())
+                      background = GradientDrawable().apply {
+                          setColor(Color.parseColor("#1E293B"))
+                          cornerRadius = 8 * dp
+                          setStroke((1 * dp).toInt(), Color.parseColor("#38BDF8"))
+                      }
+                      setOnClickListener {
+                          val idx = quickTargetLangs.indexOf(targetLang)
+                          val nextLang = quickTargetLangs[(idx + 1) % quickTargetLangs.size]
+                          targetLang = nextLang
+                          getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                              .edit()
+                              .putString("target_lang", nextLang)
+                              .apply()
+                          this.text = "➜ $nextLang"
+                          Toast.makeText(this@MutarzimAccessibilityService, "Target: $nextLang", Toast.LENGTH_SHORT).show()
+                      }
+                  }
+                  leftBox.addView(btnLangChip)
+                  header.addView(leftBox)
+
+                  val tvText = TextView(this).apply {
+                      this.text = formatDisplayText(text, isLoading)
+                      setTextColor(if (isLoading) Color.parseColor("#38BDF8") else Color.WHITE)
+                      textSize = 15.5f
+                      setLineSpacing(6f, 1.22f)
+                      setTextIsSelectable(false)
+                  }
 
                   if (!isLoading) {
+                      // 1. Difficult Words Extractor Button (Left of Copy)
+                      val btnWords = TextView(this).apply {
+                          this.text = if (showingWordsView) "Full" else "Words"
+                          setTextColor(Color.parseColor("#0F172A"))
+                          textSize = 12f
+                          setTypeface(null, Typeface.BOLD)
+                          setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+                          background = GradientDrawable().apply {
+                              setColor(Color.parseColor("#FDE047"))
+                              cornerRadius = 10 * dp
+                          }
+                          layoutParams = LinearLayout.LayoutParams(
+                              LinearLayout.LayoutParams.WRAP_CONTENT,
+                              LinearLayout.LayoutParams.WRAP_CONTENT
+                          ).apply {
+                              marginEnd = (7 * dp).toInt()
+                          }
+                          setOnClickListener {
+                              if (showingWordsView) {
+                                  showingWordsView = false
+                                  this.text = "Words"
+                                  tvText.setTextColor(Color.WHITE)
+                                  tvText.text = formatDisplayText(currentFullTranslation, false)
+                              } else {
+                                  if (currentWordsList.isNotEmpty()) {
+                                      showingWordsView = true
+                                      this.text = "Full"
+                                      tvText.setTextColor(Color.WHITE)
+                                      tvText.text = formatDisplayText(currentWordsList, false)
+                                  } else {
+                                      showingWordsView = true
+                                      this.text = "Full"
+                                      tvText.setTextColor(Color.parseColor("#FDE047"))
+                                      tvText.text = "Extracting important & difficult words..."
+                                      serviceScope.launch {
+                                          val extracted = withContext(Dispatchers.IO) {
+                                              extractDifficultWords(currentFullTranslation)
+                                          }
+                                          currentWordsList = extracted
+                                          if (showingWordsView) {
+                                              tvText.setTextColor(Color.WHITE)
+                                              tvText.text = formatDisplayText(extracted, false)
+                                          }
+                                      }
+                                  }
+                              }
+                          }
+                      }
+                      header.addView(btnWords)
+
+                      // 2. Copy Button (copies whichever view is active: translation or difficult words)
                       val btnCopy = TextView(this).apply {
                           this.text = "Copy"
                           setTextColor(Color.WHITE)
-                          textSize = 12.5f
+                          textSize = 12f
                           setTypeface(null, Typeface.BOLD)
-                          setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
+                          setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
                           background = GradientDrawable().apply {
                               setColor(Color.parseColor("#1E293B"))
                               cornerRadius = 10 * dp
@@ -2819,28 +3544,30 @@ jobs:
                               LinearLayout.LayoutParams.WRAP_CONTENT,
                               LinearLayout.LayoutParams.WRAP_CONTENT
                           ).apply {
-                              marginEnd = (10 * dp).toInt()
+                              marginEnd = (8 * dp).toInt()
                           }
                           setOnClickListener {
+                              val toCopy = if (showingWordsView && currentWordsList.isNotEmpty()) currentWordsList else currentFullTranslation.ifEmpty { text }
                               val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                              clipboard.setPrimaryClip(ClipData.newPlainText("Mutarzim", text))
+                              clipboard.setPrimaryClip(ClipData.newPlainText("Mutarzim", toCopy))
                               Toast.makeText(this@MutarzimAccessibilityService, "Copied!", Toast.LENGTH_SHORT).show()
                           }
                       }
                       header.addView(btnCopy)
                   }
 
+                  // 3. Close Button (✕)
                   val btnClose = TextView(this).apply {
                       this.text = "✕"
                       setTextColor(Color.WHITE)
-                      textSize = 16f
+                      textSize = 15.5f
                       setTypeface(null, Typeface.BOLD)
                       gravity = Gravity.CENTER
                       background = GradientDrawable().apply {
                           setColor(Color.parseColor("#DC2626"))
                           shape = GradientDrawable.OVAL
                       }
-                      layoutParams = LinearLayout.LayoutParams((34 * dp).toInt(), (34 * dp).toInt())
+                      layoutParams = LinearLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt())
                       setOnClickListener { removeStudyPanel() }
                   }
                   header.addView(btnClose)
@@ -2862,13 +3589,6 @@ jobs:
                       }
                   }
 
-                  val tvText = TextView(this).apply {
-                      this.text = formatDisplayText(text, isLoading)
-                      setTextColor(if (isLoading) Color.parseColor("#38BDF8") else Color.WHITE)
-                      textSize = 15.5f
-                      setLineSpacing(6f, 1.22f)
-                      setTextIsSelectable(false)
-                  }
                   scrollView.addView(tvText)
                   container.addView(scrollView)
 
@@ -2885,6 +3605,25 @@ jobs:
 
                   studyPanelView = container
                   windowManager.addView(container, params)
+              }
+
+              private fun extractDifficultWords(passage: String): String {
+                  val prompt = """
+                      From the passage below, select the most important, difficult, or scholarly vocabulary words/phrases for a student to memorize.
+                      For EACH word, output strictly in this clean 2-line format:
+                      [Original Word]
+                      • [English pronunciation if Urdu/Arabic, otherwise omit] ➜ [Clear meaning in $targetLang & Bengali]
+
+                      Rules:
+                      - Extract 5 to 15 key words.
+                      - Leave one blank line between words so each word is easy to read and copy.
+                      - Do NOT add any intro, title, or extra commentary.
+
+                      Passage:
+                      $passage
+                  """.trimIndent()
+
+                  return callGeminiTextMultiKey(prompt) ?: "Could not extract words. Please try again."
               }
 
               private fun removeStudyPanel() {
@@ -2925,7 +3664,13 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build Signed Mutarzim APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.MUTARZIM_KEYSTORE_PASSWORD }}
         run: |
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "ERROR: MUTARZIM_KEYSTORE_PASSWORD secret is missing in Repository Settings -> Secrets -> Actions."
+            exit 1
+          fi
           gradle assembleRelease
           cp app/build/outputs/apk/release/app-release.apk Mutarzim.apk
 
@@ -2939,9 +3684,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v12.0"
+          TAG="v13.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
-            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Gboard-style continuous backspace delete, hidden model label in popup, smart voice polishing, and fast multi-key memory rotation."
+            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Security hardening, Tap menu (Drag & 4-Way Dictionary with Saudi Local), Difficult Words extractor, Gboard Personal Dictionary import, and long-press @ / ; keys."
           fi
