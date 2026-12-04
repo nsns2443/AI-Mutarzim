@@ -80,8 +80,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 19
-                  versionName = "19.0"
+                  versionCode = 20
+                  versionName = "20.0"
               }
 
               buildTypes {
@@ -367,7 +367,7 @@ jobs:
                           android:paddingTop="4dp"
                           android:paddingRight="10dp"
                           android:paddingBottom="4dp"
-                          android:text="v19.0"
+                          android:text="v20.0"
                           android:textColor="#38BDF8"
                           android:textSize="12sp"
                           android:textStyle="bold" />
@@ -561,6 +561,40 @@ jobs:
 
                   <Spinner
                       android:id="@+id/spinnerVoiceEngine"
+                      android:layout_width="match_parent"
+                      android:layout_height="46dp"
+                      android:layout_marginTop="6dp"
+                      android:background="#1E293B"
+                      android:padding="8dp" />
+
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="12dp"
+                      android:text="🎧 What to Hear (Voice Content)"
+                      android:textColor="#E2E8F0"
+                      android:textSize="14sp"
+                      android:textStyle="bold" />
+
+                  <Spinner
+                      android:id="@+id/spinnerVoiceContent"
+                      android:layout_width="match_parent"
+                      android:layout_height="46dp"
+                      android:layout_marginTop="6dp"
+                      android:background="#1E293B"
+                      android:padding="8dp" />
+
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="12dp"
+                      android:text="📖 How to Hear (Reading Style)"
+                      android:textColor="#E2E8F0"
+                      android:textSize="14sp"
+                      android:textStyle="bold" />
+
+                  <Spinner
+                      android:id="@+id/spinnerReadMode"
                       android:layout_width="match_parent"
                       android:layout_height="46dp"
                       android:layout_marginTop="6dp"
@@ -776,7 +810,7 @@ jobs:
                       android:background="#1E293B"
                       android:lineSpacingExtra="5dp"
                       android:padding="14dp"
-                      android:text="What's New in v19.0:\n1. Natural AI Teacher Voice (🔊) using Gemini TTS with warm teacher intonation &amp; clear pacing.\n2. Automatic Offline Android TTS fallback if API limit is reached or offline.\n3. Voice Engine selector in Main App (AI Natural Teacher vs. Free Offline Instant)."
+                      android:text="What's New in v20.0:\n1. Translation order fixed: Urdu/Arabic original, then • Roman pronunciation, then ➜ Bangla.\n2. Voice Content selector: hear ONLY Urdu/Arabic voice (no Bangla), only the translation, or everything.\n3. Reading Style: whole text, or block by block (tap 🔊 for the next block).\n4. Quick chips (🎧 and ¶) inside the translation panel to switch instantly."
                       android:textColor="#94A3B8"
                       android:textSize="12.5sp" />
 
@@ -791,6 +825,7 @@ jobs:
           import android.media.AudioAttributes
           import android.media.MediaPlayer
           import android.speech.tts.TextToSpeech
+          import android.speech.tts.UtteranceProgressListener
           import android.util.Base64
           import android.widget.Toast
           import kotlinx.coroutines.*
@@ -805,14 +840,145 @@ jobs:
           import java.io.FileOutputStream
           import java.util.Locale
           import java.util.concurrent.TimeUnit
+          import kotlin.coroutines.resume
+
+          /**
+           * Prepares text for voice. Understands the translation layout:
+           *   original line (no prefix)  /  "• " Roman pronunciation  /  "➜ " translation
+           */
+          object VoicePrep {
+              const val CONTENT_ORIGINAL = 0     // Urdu / Arabic voice only (no Bangla)
+              const val CONTENT_TRANSLATION = 1  // translation voice only
+              const val CONTENT_ALL = 2          // everything
+
+              enum class Kind { ORIGINAL, ROMAN, TRANSLATION }
+              data class Seg(val kind: Kind, val text: String)
+
+              private val urduOnlyChars = charArrayOf('پ', 'چ', 'ژ', 'گ', 'ٹ', 'ڈ', 'ڑ', 'ں', 'ے', 'ہ')
+
+              fun hasArabicScript(s: String): Boolean =
+                  s.any { it in '\u0600'..'\u06FF' || it in '\u0750'..'\u077F' || it in '\u08A0'..'\u08FF' }
+
+              fun languageName(text: String): String = when {
+                  hasArabicScript(text) -> if (text.any { it in urduOnlyChars }) "Urdu" else "Arabic"
+                  text.any { it in '\u0980'..'\u09FF' } -> "Bengali"
+                  else -> "English"
+              }
+
+              private fun parseLine(line: String): List<Seg> {
+                  val t = line.trim()
+                  if (t.isEmpty()) return emptyList()
+                  if (t.startsWith("➜")) {
+                      val body = t.removePrefix("➜").trim()
+                      return if (body.isEmpty()) emptyList() else listOf(Seg(Kind.TRANSLATION, body))
+                  }
+                  if (t.startsWith("•")) {
+                      val body = t.removePrefix("•").trim()
+                      if (body.isEmpty()) return emptyList()
+                      if (body.contains("➜")) {
+                          val before = body.substringBefore("➜").trim()
+                          val after = body.substringAfter("➜").trim()
+                          val out = mutableListOf<Seg>()
+                          if (before.isNotEmpty()) out.add(Seg(if (hasArabicScript(before)) Kind.ORIGINAL else Kind.ROMAN, before))
+                          if (after.isNotEmpty()) out.add(Seg(Kind.TRANSLATION, after))
+                          return out
+                      }
+                      return listOf(Seg(if (hasArabicScript(body)) Kind.ORIGINAL else Kind.ROMAN, body))
+                  }
+                  return listOf(Seg(Kind.ORIGINAL, t))
+              }
+
+              /** Splits the text into blocks (one sentence = one block). */
+              fun blocks(raw: String): List<List<Seg>> {
+                  val out = mutableListOf<List<Seg>>()
+                  var cur = mutableListOf<Seg>()
+                  var curHasTrans = false
+                  fun flush() {
+                      if (cur.isNotEmpty()) out.add(cur.toList())
+                      cur = mutableListOf()
+                      curHasTrans = false
+                  }
+                  for (line in raw.split("\n")) {
+                      if (line.isBlank()) { flush(); continue }
+                      val segs = parseLine(line)
+                      if (segs.isEmpty()) continue
+                      if (segs.first().kind == Kind.ORIGINAL && curHasTrans) flush()
+                      cur.addAll(segs)
+                      if (segs.any { it.kind == Kind.TRANSLATION }) curHasTrans = true
+                  }
+                  flush()
+                  return out
+              }
+
+              /** Text to be spoken for one block, according to the chosen voice content. */
+              fun speakText(block: List<Seg>, contentMode: Int): String {
+                  val originals = block.filter { it.kind == Kind.ORIGINAL }
+                  val trans = block.filter { it.kind == Kind.TRANSLATION }
+                  val picked: List<Seg> = when (contentMode) {
+                      CONTENT_ORIGINAL -> {
+                          val arabic = block.filter { it.kind != Kind.ROMAN && hasArabicScript(it.text) }
+                          if (arabic.isNotEmpty()) arabic else if (trans.isNotEmpty()) trans else originals
+                      }
+                      CONTENT_TRANSLATION -> if (trans.isNotEmpty()) trans else originals
+                      else -> block
+                  }
+                  return picked.joinToString("\n") { it.text }.replace(Regex("[ \\t]+"), " ").trim()
+              }
+
+              /** Groups texts into chunks small enough for the TTS engine. */
+              fun chunk(texts: List<String>, maxLen: Int = 1400): List<String> {
+                  val out = mutableListOf<String>()
+                  val sb = StringBuilder()
+                  fun flush() {
+                      if (sb.isNotBlank()) out.add(sb.toString().trim())
+                      sb.setLength(0)
+                  }
+                  for (t in texts) {
+                      val pieces = if (t.length <= maxLen) listOf(t) else splitLong(t, maxLen)
+                      for (p in pieces) {
+                          if (sb.isNotEmpty() && sb.length + p.length + 1 > maxLen) flush()
+                          if (sb.isNotEmpty()) sb.append("\n")
+                          sb.append(p)
+                      }
+                  }
+                  flush()
+                  return out
+              }
+
+              private fun splitLong(t: String, maxLen: Int): List<String> {
+                  val sentences = t.split(Regex("(?<=[.!?۔؟।])\\s+"))
+                  val out = mutableListOf<String>()
+                  val sb = StringBuilder()
+                  for (s in sentences) {
+                      var piece = s
+                      while (piece.length > maxLen) {
+                          if (sb.isNotEmpty()) { out.add(sb.toString()); sb.setLength(0) }
+                          out.add(piece.take(maxLen))
+                          piece = piece.drop(maxLen)
+                      }
+                      if (sb.isNotEmpty() && sb.length + piece.length + 1 > maxLen) { out.add(sb.toString()); sb.setLength(0) }
+                      if (sb.isNotEmpty()) sb.append(' ')
+                      sb.append(piece)
+                  }
+                  if (sb.isNotEmpty()) out.add(sb.toString())
+                  return out
+              }
+          }
 
           class TeacherVoicePlayer(private val context: Context) {
 
               private var androidTts: TextToSpeech? = null
-              private var ttsReady = false
+              @Volatile private var ttsReady = false
+              @Volatile private var ttsDone: CompletableDeferred<Unit>? = null
               private var mediaPlayer: MediaPlayer? = null
               private var activeJob: Job? = null
               private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+
+              // block-by-block reading state
+              private var blockCursor = 0
+              private var blockKey = ""
+              private var playingBlockIdx = -1
+
               private val ttsClient = OkHttpClient.Builder()
                   .connectTimeout(8, TimeUnit.SECONDS)
                   .readTimeout(25, TimeUnit.SECONDS)
@@ -822,6 +988,15 @@ jobs:
               init {
                   androidTts = TextToSpeech(context) { status ->
                       ttsReady = (status == TextToSpeech.SUCCESS)
+                      if (ttsReady) {
+                          androidTts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                              override fun onStart(utteranceId: String?) {}
+                              override fun onDone(utteranceId: String?) { ttsDone?.complete(Unit) }
+                              @Deprecated("Deprecated in Java")
+                              override fun onError(utteranceId: String?) { ttsDone?.complete(Unit) }
+                              override fun onStop(utteranceId: String?, interrupted: Boolean) { ttsDone?.complete(Unit) }
+                          })
+                      }
                   }
               }
 
@@ -838,90 +1013,144 @@ jobs:
                   try { mediaPlayer?.release() } catch (_: Exception) {}
                   mediaPlayer = null
                   try { androidTts?.stop() } catch (_: Exception) {}
+                  ttsDone?.complete(Unit)
               }
 
-              fun speakOrToggle(rawText: String) {
+              /**
+               * Main entry. Tap once = play, tap while playing = stop.
+               * Voice content  (pref voice_content_idx): 0 = Urdu/Arabic only, 1 = translation only, 2 = everything.
+               * Reading style  (pref read_mode_idx):     0 = whole text,       1 = block by block (each tap = next block).
+               */
+              fun speakSmart(rawText: String) {
                   if (isPlaying()) {
+                      val replayIdx = playingBlockIdx
                       stop()
+                      if (replayIdx >= 0) blockCursor = replayIdx
                       Toast.makeText(context, "Audio stopped", Toast.LENGTH_SHORT).show()
                       return
                   }
-                  val clean = rawText.replace("➜", " ").replace("•", " ").replace(Regex("\\s+"), " ").trim()
-                  if (clean.isEmpty()) return
-
                   val prefs = context.getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
-                  val voiceEngineIdx = prefs.getInt("voice_engine_idx", 0) // 0 = AI Teacher, 1 = Offline Free
-                  val keys = ApiKeyManager.getKeys(context)
+                  val contentMode = prefs.getInt("voice_content_idx", VoicePrep.CONTENT_ORIGINAL).coerceIn(0, 2)
+                  val readMode = prefs.getInt("read_mode_idx", 0).coerceIn(0, 1)
 
-                  if (voiceEngineIdx == 0 && keys.isNotEmpty()) {
-                      Toast.makeText(context, "🔊 Preparing teacher voice...", Toast.LENGTH_SHORT).show()
-                      activeJob = scope.launch {
-                          val audioFile = withContext(Dispatchers.IO) {
-                              fetchGeminiTeacherAudio(clean.take(1800), keys)
-                          }
-                          if (audioFile != null && audioFile.exists()) {
-                              playAudioFile(audioFile)
-                          } else {
-                              Toast.makeText(context, "Using offline voice fallback...", Toast.LENGTH_SHORT).show()
-                              speakOffline(clean)
-                          }
-                      }
+                  val texts = VoicePrep.blocks(rawText)
+                      .map { VoicePrep.speakText(it, contentMode) }
+                      .filter { it.isNotBlank() }
+                  if (texts.isEmpty()) return
+
+                  if (readMode == 1 && texts.size > 1) {
+                      val key = "${rawText.hashCode()}|$contentMode"
+                      if (key != blockKey) { blockKey = key; blockCursor = 0 }
+                      val idx = blockCursor.coerceIn(0, texts.lastIndex)
+                      playingBlockIdx = idx
+                      blockCursor = (idx + 1) % texts.size
+                      Toast.makeText(context, "Block ${idx + 1}/${texts.size}", Toast.LENGTH_SHORT).show()
+                      playChunks(VoicePrep.chunk(listOf(texts[idx])))
                   } else {
-                      speakOffline(clean)
+                      playingBlockIdx = -1
+                      playChunks(VoicePrep.chunk(texts))
                   }
               }
 
-              private fun speakOffline(clean: String) {
-                  if (!ttsReady || androidTts == null) {
+              private fun playChunks(chunks: List<String>) {
+                  if (chunks.isEmpty()) return
+                  val prefs = context.getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                  val keys = ApiKeyManager.getKeys(context)
+                  val useAi = prefs.getInt("voice_engine_idx", 0) == 0 && keys.isNotEmpty()
+                  if (useAi) Toast.makeText(context, "🔊 Preparing teacher voice...", Toast.LENGTH_SHORT).show()
+
+                  activeJob = scope.launch {
+                      var pending: Deferred<File?>? =
+                          if (useAi) async(Dispatchers.IO) { fetchGeminiTeacherAudio(chunks[0], keys, 0) } else null
+                      var fallbackToasted = false
+                      for (i in chunks.indices) {
+                          val file: File? = try { pending?.await() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                          pending = if (useAi && i + 1 < chunks.size) {
+                              async(Dispatchers.IO) { fetchGeminiTeacherAudio(chunks[i + 1], keys, (i + 1) % 2) }
+                          } else null
+                          if (file != null && file.exists()) {
+                              playFileAndWait(file)
+                          } else {
+                              if (useAi && !fallbackToasted) {
+                                  Toast.makeText(context, "Using offline voice fallback...", Toast.LENGTH_SHORT).show()
+                                  fallbackToasted = true
+                              }
+                              speakOfflineAndWait(chunks[i])
+                          }
+                      }
+                  }
+              }
+
+              private suspend fun speakOfflineAndWait(text: String) {
+                  val tts = androidTts
+                  if (!ttsReady || tts == null) {
                       Toast.makeText(context, "Offline voice initializing...", Toast.LENGTH_SHORT).show()
                       return
                   }
-                  val locale = when {
-                      clean.any { it in '\u0600'..'\u06FF' } -> {
-                          val isUrdu = clean.any { it in charArrayOf('پ', 'چ', 'ژ', 'گ', 'ٹ', 'ڈ', 'ڑ', 'ں', 'ے', 'ہ') }
-                          if (isUrdu) Locale("ur", "PK") else Locale("ar", "SA")
-                      }
-                      clean.any { it in '\u0980'..'\u09FF' } -> Locale("bn", "BD")
+                  val lang = VoicePrep.languageName(text)
+                  var locale = when (lang) {
+                      "Urdu" -> Locale("ur", "PK")
+                      "Arabic" -> Locale("ar", "SA")
+                      "Bengali" -> Locale("bn", "BD")
                       else -> Locale.US
                   }
-                  androidTts?.language = locale
-                  androidTts?.setSpeechRate(0.95f)
-                  androidTts?.speak(clean.take(3800), TextToSpeech.QUEUE_FLUSH, null, "mutarzim_tts")
-              }
-
-              private fun playAudioFile(file: File) {
+                  var res = tts.setLanguage(locale)
+                  if ((res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) && lang == "Urdu") {
+                      locale = Locale("ar", "SA")
+                      res = tts.setLanguage(locale)
+                  }
+                  tts.setSpeechRate(0.95f)
+                  val done = CompletableDeferred<Unit>()
+                  ttsDone = done
+                  tts.speak(text.take(3800), TextToSpeech.QUEUE_FLUSH, null, "mutarzim_tts")
                   try {
-                      try { mediaPlayer?.release() } catch (_: Exception) {}
-                      val mp = MediaPlayer().apply {
-                          setAudioAttributes(
-                              AudioAttributes.Builder()
-                                  .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                                  .setUsage(AudioAttributes.USAGE_MEDIA)
-                                  .build()
-                          )
-                          setDataSource(file.absolutePath)
-                          setOnCompletionListener {
-                              try { it.release() } catch (_: Exception) {}
-                              if (mediaPlayer == it) mediaPlayer = null
-                          }
-                          setOnErrorListener { player, _, _ ->
-                              try { player.release() } catch (_: Exception) {}
-                              if (mediaPlayer == player) mediaPlayer = null
-                              true
-                          }
-                          prepare()
-                          start()
-                      }
-                      mediaPlayer = mp
-                  } catch (_: Exception) {
-                      mediaPlayer = null
+                      withTimeoutOrNull(120_000L) { done.await() }
+                  } catch (e: CancellationException) {
+                      try { tts.stop() } catch (_: Exception) {}
+                      throw e
                   }
               }
 
-              private fun fetchGeminiTeacherAudio(text: String, keys: List<String>): File? {
+              private suspend fun playFileAndWait(file: File) = suspendCancellableCoroutine<Unit> { cont ->
+                  try {
+                      try { mediaPlayer?.release() } catch (_: Exception) {}
+                      val mp = MediaPlayer()
+                      mediaPlayer = mp
+                      mp.setAudioAttributes(
+                          AudioAttributes.Builder()
+                              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                              .setUsage(AudioAttributes.USAGE_MEDIA)
+                              .build()
+                      )
+                      mp.setDataSource(file.absolutePath)
+                      mp.setOnCompletionListener {
+                          try { it.release() } catch (_: Exception) {}
+                          if (mediaPlayer == it) mediaPlayer = null
+                          if (cont.isActive) cont.resume(Unit)
+                      }
+                      mp.setOnErrorListener { player, _, _ ->
+                          try { player.release() } catch (_: Exception) {}
+                          if (mediaPlayer == player) mediaPlayer = null
+                          if (cont.isActive) cont.resume(Unit)
+                          true
+                      }
+                      cont.invokeOnCancellation {
+                          try { mp.stop() } catch (_: Exception) {}
+                          try { mp.release() } catch (_: Exception) {}
+                      }
+                      mp.prepare()
+                      mp.start()
+                  } catch (_: Exception) {
+                      mediaPlayer = null
+                      if (cont.isActive) cont.resume(Unit)
+                  }
+              }
+
+              private fun fetchGeminiTeacherAudio(text: String, keys: List<String>, slot: Int): File? {
                   val startIdx = ApiKeyManager.getActiveKeyIndex(context)
                   val ttsModel = "gemini-2.5-flash-preview-tts"
-                  val prompt = "Read the following clearly, warmly, and naturally like a patient language teacher with proper pronunciation and pauses:\n\n$text"
+                  val lang = VoicePrep.languageName(text)
+                  val prompt = "Read the following $lang text aloud clearly, warmly, and naturally like a patient language teacher, with correct native pronunciation and natural pauses. Read ONLY the given text. Do not translate and do not add anything:\n\n$text"
 
                   val maxTries = minOf(keys.size, 2)
                   for (offset in 0 until maxTries) {
@@ -966,8 +1195,9 @@ jobs:
                                           wrapPcmAsWav(rawBytes, rate, 1, 16)
                                       } else rawBytes
                                       val ext = if (mime.contains("mp3", true) || mime.contains("mpeg", true)) "mp3" else "wav"
-                                      val outFile = File(context.cacheDir, "mutarzim_teacher_tts.$ext")
-                                      if (outFile.exists()) outFile.delete()
+                                      File(context.cacheDir, "mutarzim_teacher_tts_$slot.wav").delete()
+                                      File(context.cacheDir, "mutarzim_teacher_tts_$slot.mp3").delete()
+                                      val outFile = File(context.cacheDir, "mutarzim_teacher_tts_$slot.$ext")
                                       FileOutputStream(outFile).use { it.write(outBytes) }
                                       return outFile
                                   }
@@ -1688,6 +1918,8 @@ jobs:
               private lateinit var spinnerMode: Spinner
               private lateinit var spinnerModel: Spinner
               private lateinit var spinnerVoiceEngine: Spinner
+              private lateinit var spinnerVoiceContent: Spinner
+              private lateinit var spinnerReadMode: Spinner
               private lateinit var tvStatus: TextView
               private lateinit var tvMicStatus: TextView
               private lateinit var tvDictStatus: TextView
@@ -1703,6 +1935,8 @@ jobs:
               private val modes = arrayOf("Study Mode (Sentence + Pronunciation)", "Poetic & Literary", "Natural & Fast", "Basic Fast")
               private val modelOptions = arrayOf("Fast & High Limit (500/day per key)", "Deep Book Quality (20/day per key)")
               private val voiceEngineOptions = arrayOf("AI Natural Teacher Voice (Auto-Fallback)", "Offline Instant Voice (Free Unlimited)")
+              private val voiceContentOptions = arrayOf("Urdu/Arabic voice only (no Bangla)", "Translation voice only (Bangla etc.)", "Everything (original + translation)")
+              private val readModeOptions = arrayOf("Whole text (continuous)", "Block by block (tap 🔊 for next block)")
 
               private val mainScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
               private val httpClient = OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
@@ -1737,6 +1971,7 @@ jobs:
                   etApiKey = findViewById(R.id.etApiKey); spinnerLang = findViewById(R.id.spinnerLang)
                   spinnerMode = findViewById(R.id.spinnerMode); spinnerModel = findViewById(R.id.spinnerModel)
                   spinnerVoiceEngine = findViewById(R.id.spinnerVoiceEngine)
+                  spinnerVoiceContent = findViewById(R.id.spinnerVoiceContent); spinnerReadMode = findViewById(R.id.spinnerReadMode)
                   tvStatus = findViewById(R.id.tvStatus); tvMicStatus = findViewById(R.id.tvMicStatus)
                   tvDictStatus = findViewById(R.id.tvDictStatus); tvVersion = findViewById(R.id.tvVersion)
                   tvUpdateStatus = findViewById(R.id.tvUpdateStatus); tvApiSummary = findViewById(R.id.tvApiSummary)
@@ -1748,6 +1983,8 @@ jobs:
                   spinnerMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modes)
                   spinnerModel.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modelOptions)
                   spinnerVoiceEngine.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, voiceEngineOptions)
+                  spinnerVoiceContent.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, voiceContentOptions)
+                  spinnerReadMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, readModeOptions)
 
                   val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
                   etApiKey.setText(prefs.getString("api_key", ""))
@@ -1755,6 +1992,16 @@ jobs:
                   spinnerMode.setSelection(prefs.getInt("mode_idx", 0).coerceIn(0, modes.lastIndex))
                   spinnerModel.setSelection(prefs.getInt("model_pref_idx", 0).coerceIn(0, modelOptions.lastIndex))
                   spinnerVoiceEngine.setSelection(prefs.getInt("voice_engine_idx", 0).coerceIn(0, voiceEngineOptions.lastIndex))
+                  spinnerVoiceContent.setSelection(prefs.getInt("voice_content_idx", 0).coerceIn(0, voiceContentOptions.lastIndex))
+                  spinnerReadMode.setSelection(prefs.getInt("read_mode_idx", 0).coerceIn(0, readModeOptions.lastIndex))
+                  spinnerVoiceContent.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                      override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) { prefs.edit().putInt("voice_content_idx", position).apply() }
+                      override fun onNothingSelected(parent: AdapterView<*>?) {}
+                  }
+                  spinnerReadMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                      override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) { prefs.edit().putInt("read_mode_idx", position).apply() }
+                      override fun onNothingSelected(parent: AdapterView<*>?) {}
+                  }
 
                   fun savePrefs() {
                       val newKeysText = etApiKey.text.toString().trim()
@@ -1766,6 +2013,8 @@ jobs:
                           .putInt("mode_idx", spinnerMode.selectedItemPosition)
                           .putInt("model_pref_idx", spinnerModel.selectedItemPosition)
                           .putInt("voice_engine_idx", spinnerVoiceEngine.selectedItemPosition)
+                              .putInt("voice_content_idx", spinnerVoiceContent.selectedItemPosition)
+                              .putInt("read_mode_idx", spinnerReadMode.selectedItemPosition)
                           .putInt("active_key_idx", safeIdx).apply()
                       renderApiDashboard()
                   }
@@ -2004,7 +2253,7 @@ jobs:
                   b.show()
               }
 
-              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "19.0" } catch (_: Exception) { "19.0" }
+              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "20.0" } catch (_: Exception) { "20.0" }
 
               private fun isNewerVersion(remote: String, local: String): Boolean {
                   val r = remote.removePrefix("v").removePrefix("V").split(".").map { it.toIntOrNull() ?: 0 }
@@ -2914,7 +3163,7 @@ jobs:
               override fun onInterrupt() {}
 
               private fun speakSmart(text: String) {
-                  voicePlayer?.speakOrToggle(text)
+                  voicePlayer?.speakSmart(text)
               }
 
               private fun extractArabicOrUrduLine(raw: String): String {
@@ -3162,6 +3411,7 @@ jobs:
                       chatCache[cacheKey]?.let { cached -> showQuickChatOverlay(cached, node.bounds, false); return }
                       val session = ++quickChatSessionId
                       val isUrduOrArabic = containsArabicOrUrdu(node.text)
+                                val needsRoman = isUrduOrArabic || targetLang == "Urdu" || targetLang == "Arabic"
                       showQuickChatOverlay("Translating...", node.bounds, true)
                       serviceScope.launch {
                           try {
@@ -3169,9 +3419,9 @@ jobs:
                               if (fast != null && quickChatSessionId == session) {
                                   chatCache[cacheKey] = fast
                                   showQuickChatOverlay(fast, node.bounds, false)
-                                  if (!isUrduOrArabic || ApiKeyManager.getKeys(this@MutarzimAccessibilityService).isEmpty() || modeIdx == 3) return@launch
+                                  if (!needsRoman || ApiKeyManager.getKeys(this@MutarzimAccessibilityService).isEmpty() || modeIdx == 3) return@launch
                               }
-                              val ai = withContext(Dispatchers.IO) { translateChatWithGeminiFast(node.text, isUrduOrArabic) }
+                              val ai = withContext(Dispatchers.IO) { translateChatWithGeminiFast(node.text) }
                               val finalRes = ai ?: fast ?: "Network slow. Tap & try again."
                               chatCache[cacheKey] = finalRes
                               if (quickChatSessionId == session) {
@@ -3190,11 +3440,16 @@ jobs:
                   captureRegionAndTranslate(spotRect, spotRect)
               }
 
-              private fun translateChatWithGeminiFast(text: String, isUrduOrArabic: Boolean): String? {
+              private fun translateChatWithGeminiFast(text: String): String? {
                   if (ApiKeyManager.getKeys(this).isEmpty()) return null
-                  val prompt = if (isUrduOrArabic) "Translate this Urdu/Arabic chat message into natural $targetLang.\nOutput strictly 2 lines only:\n• [Clear Roman/English pronunciation]\n➜ [Smooth natural $targetLang translation]\nNo extra text.\n\n$text"
-                  else "Translate concisely into natural $targetLang. Output ONLY the translation:\n$text"
-                  return ApiKeyManager.callGemini(this, fastHttpClient, null, prompt, forceFastModel = true, temperature = 0.15, maxOutputTokens = 256, maxTotalAttempts = 2).text
+                  val srcUA = containsArabicOrUrdu(text)
+                  val tgtUA = (targetLang == "Urdu" || targetLang == "Arabic")
+                  val prompt = when {
+                      srcUA -> "Translate this Urdu/Arabic chat message into natural $targetLang.\nOutput strictly 3 lines only, in this exact order:\n[Exact original text, unchanged, no prefix]\n• [Clear Roman/English-letter pronunciation of the original]\n➜ [Smooth natural $targetLang translation]\nNo extra text.\n\n$text"
+                      tgtUA -> "Translate into natural $targetLang.\nOutput strictly 2 lines only, in this exact order:\n➜ [Natural $targetLang translation]\n• [Clear Roman/English-letter pronunciation of that translation]\nNo extra text.\n\n$text"
+                      else -> "Translate concisely into natural $targetLang. Output ONLY the translation:\n$text"
+                  }
+                  return ApiKeyManager.callGemini(this, fastHttpClient, null, prompt, forceFastModel = true, temperature = 0.15, maxOutputTokens = 420, maxTotalAttempts = 2).text
               }
 
               private fun callInstantWebTranslate(text: String, includeRoman: Boolean = false): String? {
@@ -3211,7 +3466,11 @@ jobs:
                               if (includeRoman && s.length() > 3 && !s.isNull(3)) { val rm = s.optString(3, "").trim(); if (rm.isNotEmpty()) { if (rSb.isNotEmpty()) rSb.append(" "); rSb.append(rm) } }
                           }
                           val tr = tSb.toString().trim(); if (tr.isEmpty()) return null
-                          if (includeRoman && rSb.isNotEmpty()) "• ${rSb.toString().trim()}\n➜ $tr" else tr
+                          if (includeRoman && containsArabicOrUrdu(text)) {
+                                        val original = text.replace(Regex("\\s+"), " ").trim()
+                                        val rm = rSb.toString().trim()
+                                        if (rm.isNotEmpty()) "$original\n• $rm\n➜ $tr" else "$original\n➜ $tr"
+                                    } else tr
                       }
                   } catch (_: Exception) { null }
               }
@@ -3238,7 +3497,7 @@ jobs:
                       background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 7 * dp }
                       layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (5 * dp).toInt() }
                       setOnClickListener {
-                          val toSpeak = if (quickChatSourceText.isNotBlank() && containsArabicOrUrdu(quickChatSourceText)) quickChatSourceText else quickChatCurrentText
+                          val toSpeak = if (quickChatSourceText.isNotBlank() && containsArabicOrUrdu(quickChatSourceText) && !containsArabicOrUrdu(quickChatCurrentText)) quickChatSourceText + "\n" + quickChatCurrentText else quickChatCurrentText
                           if (toSpeak.isNotBlank() && toSpeak != "Translating...") speakSmart(toSpeak)
                       }
                   })
@@ -3258,6 +3517,7 @@ jobs:
                       setOnClickListener { voicePlayer?.stop(); removeQuickChatOverlay() }
                   })
                   container.addView(headerBar)
+                            container.addView(makeVoiceChipsRow(dp, 10.5f))
 
                   val tvBody = TextView(this).apply { this.text = formatDisplayText(text, isLoading); setTextColor(if (isLoading) Color.parseColor("#38BDF8") else Color.WHITE); textSize = 14.5f; setLineSpacing(4f, 1.18f) }
                   quickChatTextView = tvBody
@@ -3378,11 +3638,19 @@ jobs:
 
               private fun buildSystemInstruction(): String {
                   val targetIsUrduOrArabic = (targetLang == "Urdu" || targetLang == "Arabic")
-                  return when (modeIdx) {
-                      0 -> "You are a master multilingual book translator translating into deeply natural $targetLang.\nFor EVERY sentence:\nLine 1: Exact original sentence.\nLine 2 (ONLY if original OR $targetLang is Urdu/Arabic): Start with \"• \" + English pronunciation.\nLine 3 (MANDATORY): Start with \"➜ \" + natural $targetLang translation.\nLeave ONE blank line between blocks. No intro."
-                      1 -> "You are a master literary translator rendering text into eloquent $targetLang. If source or $targetLang is Urdu/Arabic, output \"• \" English pronunciation AND \"➜ \" $targetLang translation. Otherwise ONLY $targetLang translation."
-                      else -> "Read all text in the image accurately and translate into clear $targetLang. ${if (targetIsUrduOrArabic) "Include • English pronunciation and ➜ $targetLang translation." else "If source is Urdu/Arabic, include • pronunciation before ➜ $targetLang translation."} Never omit the translation."
+                  val style = when (modeIdx) {
+                      0 -> "You are a master multilingual book translator translating into deeply natural $targetLang."
+                      1 -> "You are a master literary translator rendering text into eloquent, poetic $targetLang while keeping the meaning faithful."
+                      else -> "You are a fast, accurate translator rendering text into clear natural $targetLang."
                   }
+                  val line4 = if (targetIsUrduOrArabic) "Line 4: ONLY if the original is NOT Urdu/Arabic: start with \"• \" followed by clear Roman (English letters) pronunciation of the $targetLang translation.\n" else ""
+                  val format = "STRICT OUTPUT FORMAT. Work sentence by sentence. For EVERY sentence output these lines in this exact order:\n" +
+                      "Line 1: the exact original sentence in its original script, no prefix (never skip this for Urdu/Arabic).\n" +
+                      "Line 2: ONLY if the original is Urdu or Arabic: start with \"• \" followed by clear Roman (English letters) pronunciation of that original sentence.\n" +
+                      "Line 3 (MANDATORY): start with \"➜ \" followed by the natural $targetLang translation.\n" +
+                      line4 +
+                      "Leave ONE blank line between sentences. No intro, no notes."
+                  return "$style\n$format"
               }
 
               private fun callGeminiImageMultiKey(bitmap: Bitmap, isQuickChat: Boolean): String {
@@ -3399,6 +3667,34 @@ jobs:
                       maxTotalAttempts = if (isQuickChat) 2 else 4
                   )
                   return res.text ?: "Error: ${res.error}"
+              }
+
+              private fun makeVoiceChipsRow(dp: Float, sizeSp: Float): LinearLayout {
+                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                  val contentLabels = arrayOf("🎧 Urdu/Arabic only", "🎧 Translation only", "🎧 Everything")
+                  val readLabels = arrayOf("¶ Whole text", "▤ Block by block")
+                  val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, (2 * dp).toInt(), 0, (6 * dp).toInt()) }
+                  fun chip(): TextView = TextView(this).apply {
+                      textSize = sizeSp; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#E2E8F0"))
+                      setPadding((8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt())
+                      background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 8 * dp; setStroke((1 * dp).toInt(), Color.parseColor("#38BDF8")) }
+                      layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * dp).toInt() }
+                  }
+                  val chipContent = chip(); val chipRead = chip()
+                  chipContent.text = contentLabels[prefs.getInt("voice_content_idx", 0).coerceIn(0, 2)]
+                  chipRead.text = readLabels[prefs.getInt("read_mode_idx", 0).coerceIn(0, 1)]
+                  chipContent.setOnClickListener {
+                      voicePlayer?.stop()
+                      val n = (prefs.getInt("voice_content_idx", 0) + 1) % 3
+                      prefs.edit().putInt("voice_content_idx", n).apply(); chipContent.text = contentLabels[n]
+                  }
+                  chipRead.setOnClickListener {
+                      voicePlayer?.stop()
+                      val n = (prefs.getInt("read_mode_idx", 0) + 1) % 2
+                      prefs.edit().putInt("read_mode_idx", n).apply(); chipRead.text = readLabels[n]
+                  }
+                  row.addView(chipContent); row.addView(chipRead)
+                  return row
               }
 
               private fun formatDisplayText(rawText: String, isLoading: Boolean): CharSequence {
@@ -3508,7 +3804,8 @@ jobs:
                   })
                   container.addView(header)
                   container.addView(View(this).apply { setBackgroundColor(Color.parseColor("#334155")); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt()) })
-                  container.addView(ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = (10 * dp).toInt() }; addView(tvText) })
+                  container.addView(makeVoiceChipsRow(dp, 11f).apply { setPadding(0, (8 * dp).toInt(), 0, 0) })
+                            container.addView(ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = (4 * dp).toInt() }; addView(tvText) })
 
                   val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, (screenHeight * 0.66f).toInt(), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL }
                   studyPanelView = container; windowManager.addView(container, params)
@@ -3571,9 +3868,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v19.0"
+          TAG="v20.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
-            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Natural AI Teacher Voice (Gemini TTS) with automatic offline Android TTS fallback, plus Voice Engine selector in Main App."
+            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Fixed translation order (Urdu/Arabic original, Roman pronunciation, then translation). New voice options: Urdu/Arabic voice only, translation only or everything; whole-text or block-by-block reading."
           fi
