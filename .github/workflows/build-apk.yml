@@ -80,8 +80,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 17
-                  versionName = "17.0"
+                  versionCode = 18
+                  versionName = "18.0"
               }
 
               buildTypes {
@@ -367,7 +367,7 @@ jobs:
                           android:paddingTop="4dp"
                           android:paddingRight="10dp"
                           android:paddingBottom="4dp"
-                          android:text="v17.0"
+                          android:text="v18.0"
                           android:textColor="#38BDF8"
                           android:textSize="12sp"
                           android:textStyle="bold" />
@@ -759,7 +759,7 @@ jobs:
                       android:background="#1E293B"
                       android:lineSpacingExtra="5dp"
                       android:padding="14dp"
-                      android:text="What's New in v17.0:\n1. Keyboard Live Translate (Tr) to Saudi / Arabic / English / Urdu.\n2. Free Audio Pronunciation (🔊) in Dictionary &amp; Chat Popup.\n3. Keyboard Clipboard History (15 recent) + Pinned Snippets.\n4. Spacebar Swipe Cursor Control.\n5. 1-Tap Save Vocabulary Words &amp; Interactive Flashcards."
+                      android:text="What's New in v18.0:\n1. Turbo Chat Translation: Fixed 1-min hang with strict 6s timeout, wider bubble detection (90dp) &amp; instant cache.\n2. Audio Icon (🔊) added to Drag Translation Study Panel (tap to speak / tap again to stop).\n3. Faster Drag OCR with optimized image compression."
                       android:textColor="#94A3B8"
                       android:textSize="12.5sp" />
 
@@ -923,26 +923,30 @@ jobs:
                   context: Context, httpClient: OkHttpClient, sysPrompt: String?, userText: String,
                   inlineMimeType: String? = null, inlineBase64Data: String? = null,
                   preferQuality: Boolean = false, forceFastModel: Boolean = false,
-                  temperature: Double = 0.2, maxOutputTokens: Int = 2048
+                  temperature: Double = 0.2, maxOutputTokens: Int = 2048,
+                  maxTotalAttempts: Int = 6
               ): GeminiResult {
                   val keys = getKeys(context)
                   if (keys.isEmpty()) return GeminiResult(null, "Please set your API Key in Mutarzim app.")
                   val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
                   val models = when {
-                      forceFastModel -> listOf(MODEL_FAST, MODEL_QUALITY)
+                      forceFastModel -> listOf(MODEL_FAST)
                       preferQuality || prefs.getInt("model_pref_idx", 0) == 1 -> listOf(MODEL_QUALITY, MODEL_FAST)
                       else -> listOf(MODEL_FAST, MODEL_QUALITY)
                   }
                   val startIdx = getActiveKeyIndex(context)
                   var lastErr = "Server busy. Please try again."
+                  var attempts = 0
 
                   for (model in models) {
                       for (pass in 0..1) {
                           for (offset in keys.indices) {
+                              if (attempts >= maxTotalAttempts) return GeminiResult(null, lastErr)
                               val idx = (startIdx + offset) % keys.size
                               val apiKey = keys[idx]
                               val available = isKeyModelAvailable(context, apiKey, model)
                               if ((pass == 0 && !available) || (pass == 1 && available)) continue
+                              attempts++
                               try {
                                   val parts = JSONArray().apply {
                                       put(JSONObject().put("text", userText))
@@ -974,7 +978,7 @@ jobs:
                                           if (resp.code == 429 && keys.size > 1) setActiveKeyIndex(context, (idx + 1) % keys.size)
                                       }
                                   }
-                              } catch (e: Exception) { lastErr = e.localizedMessage ?: "Network error" }
+                              } catch (e: Exception) { lastErr = e.localizedMessage ?: "Network timeout" }
                           }
                       }
                   }
@@ -1745,7 +1749,7 @@ jobs:
                   b.show()
               }
 
-              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "17.0" } catch (_: Exception) { "17.0" }
+              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "18.0" } catch (_: Exception) { "18.0" }
 
               private fun isNewerVersion(remote: String, local: String): Boolean {
                   val r = remote.removePrefix("v").removePrefix("V").split(".").map { it.toIntOrNull() ?: 0 }
@@ -1937,7 +1941,7 @@ jobs:
               }
 
               private val imeScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-              private val httpClient = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+              private val httpClient = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
 
               override fun onCreate() {
                   super.onCreate()
@@ -2118,7 +2122,7 @@ jobs:
                   imeScope.launch {
                       val res = withContext(Dispatchers.IO) {
                           val sysPrompt = "You are an instant chat reply translator. Translate the user's message naturally into $targetLangDesc. Keep tone natural for WhatsApp/chat. Output ONLY the translated message ready to send."
-                          ApiKeyManager.callGemini(this@MutarzimVoiceImeService, httpClient, sysPrompt, fullText, forceFastModel = true, temperature = 0.2, maxOutputTokens = 512)
+                          ApiKeyManager.callGemini(this@MutarzimVoiceImeService, httpClient, sysPrompt, fullText, forceFastModel = true, temperature = 0.2, maxOutputTokens = 512, maxTotalAttempts = 3)
                       }
                       isLiveTranslating = false; btnTranslateToggle?.alpha = 1.0f
                       if (!res.text.isNullOrBlank()) {
@@ -2428,7 +2432,6 @@ jobs:
                   val commaChar = if (selectedLangIdx == LANG_UR || selectedLangIdx == LANG_AR) "،" else ","
                   bottomRow.addView(makeBottomKey(commaChar, 0.9f, "#273244", "#FFFFFF", 18f, 8f) { commitCurrentWord(false); currentInputConnection?.commitText(commaChar, 1); if (isSymbolsPage) { isSymbolsPage = false; rebuildKeyGrid(dp) } })
 
-                  // Spacebar with Gboard-style Swipe Cursor Control
                   val spaceKey = makeBottomKey("◂ ${spaceLabels[selectedLangIdx]} ▸", 3.8f, "#273244", "#CBD5E1", 13f, 8f)
                   var spaceLastX = 0f; var spaceSwiped = false
                   val stepPx = 18f * dp
@@ -2634,8 +2637,16 @@ jobs:
 
               private val quickTargetLangs = listOf("Bengali", "English", "Arabic", "Urdu")
               private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-              private val httpClient = OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(35, TimeUnit.SECONDS).build()
-              private val fastHttpClient = OkHttpClient.Builder().connectTimeout(5, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).build()
+              private val httpClient = OkHttpClient.Builder()
+                  .connectTimeout(10, TimeUnit.SECONDS)
+                  .readTimeout(25, TimeUnit.SECONDS)
+                  .callTimeout(30, TimeUnit.SECONDS)
+                  .build()
+              private val fastHttpClient = OkHttpClient.Builder()
+                  .connectTimeout(3, TimeUnit.SECONDS)
+                  .readTimeout(5, TimeUnit.SECONDS)
+                  .callTimeout(6, TimeUnit.SECONDS)
+                  .build()
 
               override fun onServiceConnected() {
                   super.onServiceConnected()
@@ -2654,7 +2665,12 @@ jobs:
                   if (!ttsReady || tts == null || text.isBlank()) {
                       Toast.makeText(this, "Audio engine initializing...", Toast.LENGTH_SHORT).show(); return
                   }
-                  val clean = text.replace("➜", "").replace("•", "").trim()
+                  if (tts?.isSpeaking == true) {
+                      tts?.stop()
+                      Toast.makeText(this, "Audio stopped", Toast.LENGTH_SHORT).show()
+                      return
+                  }
+                  val clean = text.replace("➜", " ").replace("•", " ").trim().take(3800)
                   val locale = when {
                       clean.any { it in '\u0600'..'\u06FF' } -> {
                           val isUrdu = clean.any { it in charArrayOf('پ', 'چ', 'ژ', 'گ', 'ٹ', 'ڈ', 'ڑ', 'ں', 'ے', 'ہ') }
@@ -2691,6 +2707,7 @@ jobs:
               }
 
               fun hideFloatingLens() {
+                  try { tts?.stop() } catch (_: Exception) {}
                   removeTapMenuOverlay(); removeDictionaryOverlay(); removeSelectionOverlay(); removeStudyPanel(); removeQuickChatOverlay()
                   floatingIconView?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }
                   floatingIconView = null
@@ -2716,7 +2733,7 @@ jobs:
                               val edge = (screenWidth * 0.13f).toInt()
                               if (dist < 22) { animateIconToDock(); showTapChoiceMenu() }
                               else if (dx <= edge || dx >= screenWidth - edge) { isDockedRight = dx >= screenWidth / 2; dockY = dy.coerceIn(120, screenHeight - iconSizePx - 140); animateIconToDock() }
-                              else { animateIconToDock(); if (!isTranslating) instantChatTranslateAt(dx, dy) }
+                              else { animateIconToDock(); instantChatTranslateAt(dx, dy) }
                               true
                           }
                           else -> false
@@ -2773,7 +2790,6 @@ jobs:
                   header.addView(TextView(this).apply { text = "Mutarzim Dictionary"; setTextColor(Color.parseColor("#38BDF8")); textSize = 15.5f; setTypeface(null, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
 
                   var latestDictResult = ""
-                  // Audio Pronunciation (🔊) button
                   header.addView(TextView(this).apply {
                       text = "🔊"; textSize = 14f; gravity = Gravity.CENTER
                       setPadding((8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt())
@@ -2793,7 +2809,7 @@ jobs:
                       text = "✕"; setTextColor(Color.WHITE); textSize = 15f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
                       background = GradientDrawable().apply { setColor(Color.parseColor("#DC2626")); shape = GradientDrawable.OVAL }
                       layoutParams = LinearLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt())
-                      setOnClickListener { removeDictionaryOverlay() }
+                      setOnClickListener { try { tts?.stop() } catch (_: Exception) {}; removeDictionaryOverlay() }
                   })
                   container.addView(header)
 
@@ -2875,7 +2891,7 @@ jobs:
               private fun containsArabicOrUrdu(text: String): Boolean = text.any { it in '\u0600'..'\u06FF' || it in '\u0750'..'\u077F' || it in '\u08A0'..'\u08FF' }
 
               private fun findTextNodeAt(x: Int, y: Int): FoundTextNode? {
-                  val nearRadius = (55 * resources.displayMetrics.density).toDouble()
+                  val nearRadius = (90 * resources.displayMetrics.density).toDouble()
                   var bestExact: FoundTextNode? = null; var smallestExactArea = Long.MAX_VALUE
                   var bestNear: FoundTextNode? = null; var smallestNearDist = Double.MAX_VALUE
                   val maxAllowedArea = (screenWidth.toLong() * screenHeight.toLong() * 80L) / 100L
@@ -2904,30 +2920,37 @@ jobs:
               }
 
               private fun instantChatTranslateAt(dropX: Int, dropY: Int) {
-                  loadPrefs(); isTranslating = true
+                  loadPrefs()
                   val node = findTextNodeAt(dropX, dropY)
                   if (node != null) {
                       quickChatSourceText = node.text
                       val cacheKey = "$targetLang|${node.text}"
-                      chatCache[cacheKey]?.let { cached -> showQuickChatOverlay(cached, node.bounds, false); isTranslating = false; return }
-                      val session = ++quickChatSessionId; val isUrduOrArabic = containsArabicOrUrdu(node.text)
+                      chatCache[cacheKey]?.let { cached -> showQuickChatOverlay(cached, node.bounds, false); return }
+                      val session = ++quickChatSessionId
+                      val isUrduOrArabic = containsArabicOrUrdu(node.text)
                       showQuickChatOverlay("Translating...", node.bounds, true)
                       serviceScope.launch {
-                          val fast = withContext(Dispatchers.IO) { callInstantWebTranslate(node.text, isUrduOrArabic) }
-                          if (fast != null && quickChatSessionId == session) {
-                              if (!isUrduOrArabic || ApiKeyManager.getKeys(this@MutarzimAccessibilityService).isEmpty() || modeIdx == 3) {
-                                  chatCache[cacheKey] = fast; showQuickChatOverlay(fast, node.bounds, false); isTranslating = false; return@launch
-                              } else showQuickChatOverlay(fast, node.bounds, false)
+                          try {
+                              val fast = withContext(Dispatchers.IO) { callInstantWebTranslate(node.text, isUrduOrArabic) }
+                              if (fast != null && quickChatSessionId == session) {
+                                  chatCache[cacheKey] = fast
+                                  showQuickChatOverlay(fast, node.bounds, false)
+                                  if (!isUrduOrArabic || ApiKeyManager.getKeys(this@MutarzimAccessibilityService).isEmpty() || modeIdx == 3) return@launch
+                              }
+                              val ai = withContext(Dispatchers.IO) { translateChatWithGeminiFast(node.text, isUrduOrArabic) }
+                              val finalRes = ai ?: fast ?: "Network slow. Tap & try again."
+                              chatCache[cacheKey] = finalRes
+                              if (quickChatSessionId == session) {
+                                  if (quickChatOverlayView != null) updateQuickChatText(finalRes, false)
+                                  else showQuickChatOverlay(finalRes, node.bounds, false)
+                              }
+                          } catch (_: Exception) {
+                              if (quickChatSessionId == session && quickChatOverlayView != null) updateQuickChatText("Connection timeout.", false)
                           }
-                          val ai = withContext(Dispatchers.IO) { translateChatWithGeminiFast(node.text, isUrduOrArabic) }
-                          val finalRes = ai ?: fast ?: "Translation unavailable."
-                          chatCache[cacheKey] = finalRes
-                          if (quickChatSessionId == session && quickChatOverlayView != null) updateQuickChatText(finalRes, false)
-                          else if (quickChatSessionId == session) showQuickChatOverlay(finalRes, node.bounds, false)
-                          isTranslating = false
                       }
                       return
                   }
+                  if (isTranslating) return
                   quickChatSourceText = ""
                   val spotRect = Rect((screenWidth * 0.08f).toInt(), (dropY - 140).coerceAtLeast(80), (screenWidth * 0.92f).toInt(), (dropY + 140).coerceAtMost(screenHeight - 80))
                   captureRegionAndTranslate(spotRect, spotRect)
@@ -2937,7 +2960,7 @@ jobs:
                   if (ApiKeyManager.getKeys(this).isEmpty()) return null
                   val prompt = if (isUrduOrArabic) "Translate this Urdu/Arabic chat message into natural $targetLang.\nOutput strictly 2 lines only:\n• [Clear Roman/English pronunciation]\n➜ [Smooth natural $targetLang translation]\nNo extra text.\n\n$text"
                   else "Translate concisely into natural $targetLang. Output ONLY the translation:\n$text"
-                  return ApiKeyManager.callGemini(this, fastHttpClient, null, prompt, forceFastModel = true, temperature = 0.15, maxOutputTokens = 320).text
+                  return ApiKeyManager.callGemini(this, fastHttpClient, null, prompt, forceFastModel = true, temperature = 0.15, maxOutputTokens = 256, maxTotalAttempts = 2).text
               }
 
               private fun callInstantWebTranslate(text: String, includeRoman: Boolean = false): String? {
@@ -2975,7 +2998,6 @@ jobs:
                   val headerBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, (6 * dp).toInt()) }
                   headerBar.addView(TextView(this).apply { this.text = "Mutarzim ➜ $targetLang"; setTextColor(Color.parseColor("#38BDF8")); textSize = 11.5f; setTypeface(null, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
 
-                  // Audio Pronunciation (🔊) button
                   headerBar.addView(TextView(this).apply {
                       this.text = "🔊"; textSize = 12.5f; gravity = Gravity.CENTER
                       setPadding((7 * dp).toInt(), (2 * dp).toInt(), (7 * dp).toInt(), (2 * dp).toInt())
@@ -2999,7 +3021,7 @@ jobs:
                       this.text = "✕"; setTextColor(Color.WHITE); textSize = 13f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
                       background = GradientDrawable().apply { setColor(Color.parseColor("#DC2626")); shape = GradientDrawable.OVAL }
                       layoutParams = LinearLayout.LayoutParams((25 * dp).toInt(), (25 * dp).toInt())
-                      setOnClickListener { removeQuickChatOverlay() }
+                      setOnClickListener { try { tts?.stop() } catch (_: Exception) {}; removeQuickChatOverlay() }
                   })
                   container.addView(headerBar)
 
@@ -3093,7 +3115,7 @@ jobs:
                                   val r = (region.right + pad).coerceIn(l + 1, fullBitmap.width); val b = (region.bottom + pad).coerceIn(t + 1, fullBitmap.height)
                                   val c = Bitmap.createBitmap(fullBitmap, l, t, r - l, b - t); fullBitmap.recycle(); c
                               } else fullBitmap
-                              val maxDim = 1280
+                              val maxDim = if (quickOverlayRect != null) 800 else 1024
                               val finalBitmap = if (cropped.width > maxDim || cropped.height > maxDim) {
                                   val s = maxDim.toFloat() / max(cropped.width, cropped.height)
                                   val sb = Bitmap.createScaledBitmap(cropped, (cropped.width * s).toInt().coerceAtLeast(1), (cropped.height * s).toInt().coerceAtLeast(1), true)
@@ -3104,17 +3126,20 @@ jobs:
                               else { currentFullTranslation = ""; currentWordsList = ""; showingWordsView = false; showStudyPanel("Translating selected area...", true) }
 
                               serviceScope.launch {
-                                  val translatedText = withContext(Dispatchers.IO) { callGeminiImageMultiKey(finalBitmap, quickOverlayRect != null) }
-                                  finalBitmap.recycle()
-                                  if (quickOverlayRect != null) {
-                                      if (quickChatOverlayView != null) updateQuickChatText(translatedText, false) else showQuickChatOverlay(translatedText, quickOverlayRect, false)
-                                  } else { currentFullTranslation = translatedText; currentWordsList = ""; showingWordsView = false; showStudyPanel(translatedText, false) }
-                                  isTranslating = false
+                                  try {
+                                      val translatedText = withContext(Dispatchers.IO) { callGeminiImageMultiKey(finalBitmap, quickOverlayRect != null) }
+                                      if (quickOverlayRect != null) {
+                                          if (quickChatOverlayView != null) updateQuickChatText(translatedText, false) else showQuickChatOverlay(translatedText, quickOverlayRect, false)
+                                      } else { currentFullTranslation = translatedText; currentWordsList = ""; showingWordsView = false; showStudyPanel(translatedText, false) }
+                                  } finally {
+                                      finalBitmap.recycle()
+                                      isTranslating = false
+                                  }
                               }
                           }
                           override fun onFailure(errorCode: Int) { floatingIconView?.visibility = View.VISIBLE; isTranslating = false; Toast.makeText(this@MutarzimAccessibilityService, "Capture error ($errorCode)", Toast.LENGTH_SHORT).show() }
                       })
-                  }, 120)
+                  }, 100)
               }
 
               private fun buildSystemInstruction(): String {
@@ -3127,9 +3152,18 @@ jobs:
               }
 
               private fun callGeminiImageMultiKey(bitmap: Bitmap, isQuickChat: Boolean): String {
-                  val stream = ByteArrayOutputStream(); bitmap.compress(Bitmap.CompressFormat.JPEG, if (isQuickChat) 80 else 90, stream)
+                  val stream = ByteArrayOutputStream(); bitmap.compress(Bitmap.CompressFormat.JPEG, if (isQuickChat) 68 else 78, stream)
                   val b64 = Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
-                  val res = ApiKeyManager.callGemini(this, if (isQuickChat) fastHttpClient else httpClient, buildSystemInstruction(), "Read every word in this image and translate into $targetLang following the strict format.", "image/jpeg", b64, forceFastModel = isQuickChat, temperature = if (modeIdx == 1) 0.35 else 0.18, maxOutputTokens = if (isQuickChat) 512 else 4096)
+                  val res = ApiKeyManager.callGemini(
+                      this, if (isQuickChat) fastHttpClient else httpClient,
+                      buildSystemInstruction(),
+                      "Read every word in this image and translate into $targetLang following the strict format.",
+                      "image/jpeg", b64,
+                      forceFastModel = isQuickChat,
+                      temperature = if (modeIdx == 1) 0.35 else 0.18,
+                      maxOutputTokens = if (isQuickChat) 384 else 4096,
+                      maxTotalAttempts = if (isQuickChat) 2 else 4
+                  )
                   return res.text ?: "Error: ${res.error}"
               }
 
@@ -3153,10 +3187,10 @@ jobs:
                   }
                   val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, (10 * dp).toInt()) }
                   val leftBox = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
-                  leftBox.addView(TextView(this).apply { this.text = "Mutarzim"; setTextColor(Color.parseColor("#38BDF8")); textSize = 15f; setTypeface(null, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * dp).toInt() } })
+                  leftBox.addView(TextView(this).apply { this.text = "Mutarzim"; setTextColor(Color.parseColor("#38BDF8")); textSize = 14.5f; setTypeface(null, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (5 * dp).toInt() } })
                   leftBox.addView(TextView(this).apply {
-                      this.text = "➜ $targetLang"; setTextColor(Color.parseColor("#E2E8F0")); textSize = 11f; setTypeface(null, Typeface.BOLD)
-                      setPadding((7 * dp).toInt(), (4 * dp).toInt(), (7 * dp).toInt(), (4 * dp).toInt())
+                      this.text = "➜ $targetLang"; setTextColor(Color.parseColor("#E2E8F0")); textSize = 10.5f; setTypeface(null, Typeface.BOLD)
+                      setPadding((6 * dp).toInt(), (4 * dp).toInt(), (6 * dp).toInt(), (4 * dp).toInt())
                       background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 8 * dp; setStroke((1 * dp).toInt(), Color.parseColor("#38BDF8")) }
                       setOnClickListener {
                           val next = quickTargetLangs[(quickTargetLangs.indexOf(targetLang) + 1) % quickTargetLangs.size]
@@ -3169,12 +3203,23 @@ jobs:
                   val tvText = TextView(this).apply { this.text = formatDisplayText(text, isLoading); setTextColor(if (isLoading) Color.parseColor("#38BDF8") else Color.WHITE); textSize = 15.5f; setLineSpacing(6f, 1.22f) }
 
                   if (!isLoading) {
-                      // 1-Tap Save Vocabulary Words button (visible when viewing Words)
+                      // Audio Pronunciation (🔊) button for Drag Translation Study Panel
+                      header.addView(TextView(this).apply {
+                          this.text = "🔊"; textSize = 13.5f; gravity = Gravity.CENTER
+                          setPadding((7 * dp).toInt(), (4 * dp).toInt(), (7 * dp).toInt(), (4 * dp).toInt())
+                          background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 9 * dp }
+                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (5 * dp).toInt() }
+                          setOnClickListener {
+                              val toSpeak = if (showingWordsView && currentWordsList.isNotEmpty()) currentWordsList else currentFullTranslation.ifEmpty { text }
+                              speakSmart(toSpeak)
+                          }
+                      })
+
                       val btnSaveWords = TextView(this).apply {
-                          this.text = "★ Save"; setTextColor(Color.WHITE); textSize = 11.5f; setTypeface(null, Typeface.BOLD)
-                          setPadding((9 * dp).toInt(), (6 * dp).toInt(), (9 * dp).toInt(), (6 * dp).toInt())
-                          background = GradientDrawable().apply { setColor(Color.parseColor("#7C3AED")); cornerRadius = 10 * dp }
-                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * dp).toInt() }
+                          this.text = "★ Save"; setTextColor(Color.WHITE); textSize = 11f; setTypeface(null, Typeface.BOLD)
+                          setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt())
+                          background = GradientDrawable().apply { setColor(Color.parseColor("#7C3AED")); cornerRadius = 9 * dp }
+                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (5 * dp).toInt() }
                           visibility = if (showingWordsView && currentWordsList.isNotEmpty()) View.VISIBLE else View.GONE
                           setOnClickListener {
                               if (currentWordsList.isNotEmpty()) {
@@ -3186,10 +3231,10 @@ jobs:
                       header.addView(btnSaveWords)
 
                       header.addView(TextView(this).apply {
-                          this.text = if (showingWordsView) "Full" else "Words"; setTextColor(Color.parseColor("#0F172A")); textSize = 11.5f; setTypeface(null, Typeface.BOLD)
-                          setPadding((9 * dp).toInt(), (6 * dp).toInt(), (9 * dp).toInt(), (6 * dp).toInt())
-                          background = GradientDrawable().apply { setColor(Color.parseColor("#FDE047")); cornerRadius = 10 * dp }
-                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * dp).toInt() }
+                          this.text = if (showingWordsView) "Full" else "Words"; setTextColor(Color.parseColor("#0F172A")); textSize = 11f; setTypeface(null, Typeface.BOLD)
+                          setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt())
+                          background = GradientDrawable().apply { setColor(Color.parseColor("#FDE047")); cornerRadius = 9 * dp }
+                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (5 * dp).toInt() }
                           setOnClickListener {
                               if (showingWordsView) {
                                   showingWordsView = false; this.text = "Words"; btnSaveWords.visibility = View.GONE
@@ -3210,10 +3255,10 @@ jobs:
                       })
 
                       header.addView(TextView(this).apply {
-                          this.text = "Copy"; setTextColor(Color.WHITE); textSize = 11.5f; setTypeface(null, Typeface.BOLD)
-                          setPadding((9 * dp).toInt(), (6 * dp).toInt(), (9 * dp).toInt(), (6 * dp).toInt())
-                          background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 10 * dp }
-                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * dp).toInt() }
+                          this.text = "Copy"; setTextColor(Color.WHITE); textSize = 11f; setTypeface(null, Typeface.BOLD)
+                          setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt())
+                          background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 9 * dp }
+                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (5 * dp).toInt() }
                           setOnClickListener {
                               val toCopy = if (showingWordsView && currentWordsList.isNotEmpty()) currentWordsList else currentFullTranslation.ifEmpty { text }
                               (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Mutarzim", toCopy))
@@ -3223,10 +3268,10 @@ jobs:
                   }
 
                   header.addView(TextView(this).apply {
-                      this.text = "✕"; setTextColor(Color.WHITE); textSize = 15.5f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
+                      this.text = "✕"; setTextColor(Color.WHITE); textSize = 15f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
                       background = GradientDrawable().apply { setColor(Color.parseColor("#DC2626")); shape = GradientDrawable.OVAL }
-                      layoutParams = LinearLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt())
-                      setOnClickListener { removeStudyPanel() }
+                      layoutParams = LinearLayout.LayoutParams((30 * dp).toInt(), (30 * dp).toInt())
+                      setOnClickListener { try { tts?.stop() } catch (_: Exception) {}; removeStudyPanel() }
                   })
                   container.addView(header)
                   container.addView(View(this).apply { setBackgroundColor(Color.parseColor("#334155")); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt()) })
@@ -3293,9 +3338,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v17.0"
+          TAG="v18.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
-            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Keyboard Live Translate (Tr), free Audio Pronunciation (TTS), Clipboard History + Pinned Snippets, Spacebar Swipe Cursor Control, and Vocabulary Flashcards."
+            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Turbo Chat Translation (fixed 1-minute hang with strict 6s timeout & 90dp text detection), Audio (🔊) button added to Drag Translation Study Panel, and faster Drag OCR."
           fi
