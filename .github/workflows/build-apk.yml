@@ -80,8 +80,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 14
-                  versionName = "14.0"
+                  versionCode = 15
+                  versionName = "15.0"
               }
 
               buildTypes {
@@ -201,19 +201,6 @@ jobs:
               <path
                   android:fillColor="#FF38BDF8"
                   android:pathData="M19,2L19.8,4.2L22,5L19.8,5.8L19,8L18.2,5.8L16,5L18.2,4.2L19,2Z" />
-          </vector>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/drawable/ic_keyboard_modern.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="24dp"
-              android:height="24dp"
-              android:viewportWidth="24"
-              android:viewportHeight="24">
-              <path
-                  android:fillColor="#FFE2E8F0"
-                  android:pathData="M20,5H4c-1.1,0 -1.99,0.9 -1.99,2L2,17c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V7C22,5.9 21.1,5 20,5zM11,8h2v2h-2V8zM11,11h2v2h-2V11zM8,8h2v2H8V8zM8,11h2v2H8V11zM5,11h2v2H5V11zM5,8h2v2H5V8zM16,17H8v-2h8V17zM16,13h-2v-2h2V13zM16,10h-2V8h2V10zM19,13h-2v-2h2V13zM19,10h-2V8h2V10z" />
           </vector>
           EOF
 
@@ -437,7 +424,7 @@ jobs:
                           android:paddingTop="4dp"
                           android:paddingRight="10dp"
                           android:paddingBottom="4dp"
-                          android:text="v14.0"
+                          android:text="v15.0"
                           android:textColor="#38BDF8"
                           android:textSize="12sp"
                           android:textStyle="bold" />
@@ -573,7 +560,7 @@ jobs:
                   <TextView
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
-                      android:text="Keyboard (BL / UR / AR / EN) &amp; Personal Dictionary"
+                      android:text="Keyboard (BL / UR / AR / EN / 123) &amp; Dictionary"
                       android:textColor="#38BDF8"
                       android:textSize="14sp"
                       android:textStyle="bold" />
@@ -716,12 +703,65 @@ jobs:
                       android:background="#1E293B"
                       android:lineSpacingExtra="5dp"
                       android:padding="14dp"
-                      android:text="How to Use v14.0:\n1. Tap Manage to Add, Edit, Delete, or Export your Personal Dictionary.\n2. In BL mode, type Banglish with Juktakkhor (e.g. bangla, bondhu, shundor) and press Space to accept.\n3. Tap ✨ on the keyboard toolbar to auto-punctuate and polish your text.\n4. In Dictionary, switch between Bangla and English input for 4-way results."
+                      android:text="What's New in v15.0:\n1. Live Google-level Bangla &amp; English spelling suggestions (e.g. jacche ➜ যাচ্ছে).\n2. Dedicated 123 Numpad (123 / 456 / 789 / 0) &amp; auto-return to ABC from ?123.\n3. Wispr-quality Voice &amp; ✨ Polish structuring with smart self-correction.\n4. Instant Chat Drag on Urdu/Arabic now includes Roman pronunciation + meaning."
                       android:textColor="#94A3B8"
                       android:textSize="12.5sp" />
 
               </LinearLayout>
           </ScrollView>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/GoogleInputHelper.kt
+          package com.aimutarzim.translator
+
+          import okhttp3.OkHttpClient
+          import okhttp3.Request
+          import org.json.JSONArray
+          import java.net.URLEncoder
+          import java.util.concurrent.TimeUnit
+
+          object GoogleInputHelper {
+
+              private val fastClient = OkHttpClient.Builder()
+                  .connectTimeout(2, TimeUnit.SECONDS)
+                  .readTimeout(2, TimeUnit.SECONDS)
+                  .build()
+
+              fun fetchSuggestions(word: String, isBangla: Boolean, limit: Int = 5): List<String> {
+                  if (word.length < 2) return emptyList()
+                  return try {
+                      val itc = if (isBangla) "bn-t-i0-und" else "en-t-i0-und"
+                      val encoded = URLEncoder.encode(word, "UTF-8")
+                      val url = "https://inputtools.google.com/request?text=$encoded&itc=$itc&num=$limit&cp=0&cs=1&ie=utf-8&oe=utf-8&app=demopage"
+                      val req = Request.Builder()
+                          .url(url)
+                          .header("User-Agent", "Mozilla/5.0")
+                          .build()
+
+                      fastClient.newCall(req).execute().use { resp ->
+                          if (!resp.isSuccessful) return emptyList()
+                          val body = resp.body?.string() ?: return emptyList()
+                          val root = JSONArray(body)
+                          if (root.optString(0) != "SUCCESS") return emptyList()
+                          val groups = root.optJSONArray(1) ?: return emptyList()
+                          if (groups.length() == 0) return emptyList()
+                          val firstGroup = groups.optJSONArray(0) ?: return emptyList()
+                          val candidates = firstGroup.optJSONArray(1) ?: return emptyList()
+
+                          val result = mutableListOf<String>()
+                          for (i in 0 until candidates.length()) {
+                              val item = candidates.optString(i, "").trim()
+                              if (item.isNotEmpty() && item !in result) {
+                                  result.add(item)
+                              }
+                          }
+                          result
+                      }
+                  } catch (_: Exception) {
+                      emptyList()
+                  }
+              }
+          }
           EOF
 
           cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/PersonalDictionaryManager.kt
@@ -902,20 +942,25 @@ jobs:
                   "amader" to "আমাদের", "tader" to "তাদের", "ki" to "কি", "kemon" to "কেমন",
                   "kothay" to "কোথায়", "kobe" to "কবে", "keno" to "কেন", "kivabe" to "কিভাবে",
                   "valo" to "ভালো", "bhalo" to "ভালো", "kharap" to "খারাপ", "achi" to "আছি",
-                  "acho" to "আছো", "achen" to "আছেন", "ache" to "আছে", "nai" to "নাই",
-                  "nei" to "নেই", "na" to "না", "ha" to "হ্যাঁ", "haa" to "হ্যাঁ",
+                  "acho" to "আছো", "achen" to "আছেন", "ache" to "আছে", "acche" to "আছে",
+                  "nai" to "নাই", "nei" to "নেই", "na" to "না", "ha" to "হ্যাঁ", "haa" to "হ্যাঁ",
                   "hmm" to "হুম", "ok" to "ওকে", "khabo" to "খাবো", "jabo" to "যাবো",
-                  "asbo" to "আসবো", "korbo" to "করবো", "korchi" to "করছি", "koro" to "করো",
-                  "koren" to "করেন", "korlam" to "করলাম", "korte" to "করতে", "korle" to "করলে",
+                  "asbo" to "আসবো", "korbo" to "করবো", "korchi" to "করছি", "korche" to "করছে",
+                  "koro" to "করো", "koren" to "করেন", "korlam" to "করলাম", "korte" to "করতে",
+                  "korle" to "করলে", "jacche" to "যাচ্ছে", "jacchi" to "যাচ্ছি", "jaccho" to "যাচ্ছো",
+                  "asche" to "আসছে", "aschi" to "আসছি", "hocche" to "হচ্ছে", "hosse" to "হচ্ছে",
                   "hobe" to "হবে", "hoyeche" to "হয়েছে", "hoiche" to "হইছে", "holo" to "হলো",
-                  "ekhon" to "এখন", "ajke" to "আজকে", "kal" to "কাল", "basay" to "বাসায়",
-                  "bari" to "বাড়ি", "office" to "অফিস", "bhai" to "ভাই", "vai" to "ভাই",
-                  "apu" to "আপু", "baba" to "বাবা", "ma" to "মা", "bondhu" to "বন্ধু",
-                  "allah" to "আল্লাহ", "inshallah" to "ইনশাআল্লাহ", "mashallah" to "মাশাআল্লাহ",
-                  "alhamdulillah" to "আলহামদুলিল্লাহ", "subhanallah" to "সুবহানাল্লাহ",
-                  "assalamu" to "আসসালামু", "alaikum" to "আলাইকুম", "salam" to "সালাম",
-                  "dhonnobad" to "ধন্যবাদ", "shukriya" to "শুকরিয়া", "bangla" to "বাংলা",
-                  "bangladesh" to "বাংলাদেশ", "ekta" to "একটা", "onek" to "অনেক",
+                  "dicche" to "দিচ্ছে", "dicchi" to "দিচ্ছি", "nicche" to "নিচ্ছে", "nicchi" to "নিচ্ছি",
+                  "khacche" to "খাচ্ছে", "khacchi" to "খাচ্ছি", "bolche" to "বলছে", "bolchi" to "বলছি",
+                  "dekhche" to "দেখছে", "dekhchi" to "দেখছি", "thakche" to "থাকছে", "parche" to "পারছে",
+                  "lagche" to "লাগছে", "chole" to "চলে", "ekhon" to "এখন", "ajke" to "আজকে",
+                  "kal" to "কাল", "basay" to "বাসায়", "bari" to "বাড়ি", "office" to "অফিস",
+                  "bhai" to "ভাই", "vai" to "ভাই", "apu" to "আপু", "baba" to "বাবা",
+                  "ma" to "মা", "bondhu" to "বন্ধু", "allah" to "আল্লাহ", "inshallah" to "ইনশাআল্লাহ",
+                  "mashallah" to "মাশাআল্লাহ", "alhamdulillah" to "আলহামদুলিল্লাহ",
+                  "subhanallah" to "সুবহানাল্লাহ", "assalamu" to "আসসালামু", "alaikum" to "আলাইকুম",
+                  "salam" to "সালাম", "dhonnobad" to "ধন্যবাদ", "shukriya" to "শুকরিয়া",
+                  "bangla" to "বাংলা", "bangladesh" to "বাংলাদেশ", "ekta" to "একটা", "onek" to "অনেক",
                   "ektu" to "একটু", "sob" to "সব", "shob" to "সব", "ar" to "আর",
                   "ebong" to "এবং", "kintu" to "কিন্তু", "tobe" to "তবে", "jodi" to "যদি",
                   "tahole" to "তাহলে", "je" to "যে", "jeta" to "যেটা", "eta" to "এটা",
@@ -933,6 +978,20 @@ jobs:
                   "kothin" to "কঠিন", "sohoj" to "সহজ", "dorkar" to "দরকার", "darkar" to "দরকার",
                   "parbo" to "পারবো", "parina" to "পারিনা", "thik" to "ঠিক", "vul" to "ভুল",
                   "bhul" to "ভুল", "bujhte" to "বুঝতে", "chacchi" to "চাচ্ছি", "chai" to "চাই"
+              )
+
+              private val englishCorrections = mapOf(
+                  "teh" to "the", "recieve" to "receive", "becuse" to "because", "beacuse" to "because",
+                  "tomorow" to "tomorrow", "tommorow" to "tomorrow", "definately" to "definitely",
+                  "seperate" to "separate", "occured" to "occurred", "untill" to "until",
+                  "thier" to "their", "freind" to "friend", "wich" to "which", "woudl" to "would",
+                  "shoudl" to "should", "coudl" to "could", "pls" to "please", "plz" to "please",
+                  "thnx" to "thanks", "thx" to "thanks", "msg" to "message", "alwys" to "always",
+                  "im" to "I'm", "dont" to "don't", "cant" to "can't", "wont" to "won't",
+                  "didnt" to "didn't", "isnt" to "isn't", "wasnt" to "wasn't", "arent" to "aren't",
+                  "ive" to "I've", "ill" to "I'll", "youre" to "you're", "theyre" to "they're",
+                  "sentance" to "sentence", "transaltion" to "translation", "dictionay" to "dictionary",
+                  "suggetion" to "suggestion", "orginal" to "original", "proparly" to "properly"
               )
 
               private val digits = mapOf(
@@ -955,7 +1014,7 @@ jobs:
               )
 
               private val consonants = listOf(
-                  "ksh" to "ক্ষ", "kkh" to "ক্ষ", "chh" to "ছ", "Sh" to "ষ",
+                  "cch" to "চ্ছ", "ksh" to "ক্ষ", "kkh" to "ক্ষ", "chh" to "ছ", "Sh" to "ষ",
                   "Th" to "ঠ", "Dh" to "ঢ", "Rh" to "ঢ়", "ng" to "ং",
                   "kh" to "খ", "gh" to "ঘ", "ch" to "চ", "jh" to "ঝ",
                   "th" to "থ", "dh" to "ধ", "ph" to "ফ", "bh" to "ভ", "sh" to "শ",
@@ -984,28 +1043,12 @@ jobs:
                   while (i < input.length) {
                       val ch = input[i]
                       if (digits.containsKey(ch)) {
-                          sb.append(digits[ch])
-                          prevWasConsonant = false
-                          i++
-                          continue
+                          sb.append(digits[ch]); prevWasConsonant = false; i++; continue
                       }
-                      if (ch == '^') {
-                          sb.append("ঁ")
-                          prevWasConsonant = false
-                          i++
-                          continue
-                      }
-                      if (ch == ':') {
-                          sb.append("ঃ")
-                          prevWasConsonant = false
-                          i++
-                          continue
-                      }
+                      if (ch == '^') { sb.append("ঁ"); prevWasConsonant = false; i++; continue }
+                      if (ch == ':') { sb.append("ঃ"); prevWasConsonant = false; i++; continue }
                       if (!ch.isLetter()) {
-                          sb.append(if (ch == '.') "।" else ch)
-                          prevWasConsonant = false
-                          i++
-                          continue
+                          sb.append(if (ch == '.') "।" else ch); prevWasConsonant = false; i++; continue
                       }
 
                       if (isVowelChar(ch)) {
@@ -1022,25 +1065,16 @@ jobs:
                                   } else {
                                       sb.append(value)
                                   }
-                                  i += key.length
-                                  prevWasConsonant = false
-                                  matched = true
-                                  break
+                                  i += key.length; prevWasConsonant = false; matched = true; break
                               }
                           }
-                          if (!matched) {
-                              i++
-                              prevWasConsonant = false
-                          }
+                          if (!matched) { i++; prevWasConsonant = false }
                       } else {
                           if (enableConjuncts && input.regionMatches(i, "ng", 0, 2, true) && i + 2 < input.length) {
                               val nextC = input[i + 2].lowercaseChar()
                               if (nextC == 'k' || nextC == 'g') {
                                   if (prevWasConsonant && !isNonJoinableEnding(sb.toString())) sb.append("্")
-                                  sb.append("ঙ")
-                                  prevWasConsonant = true
-                                  i += 2
-                                  continue
+                                  sb.append("ঙ"); prevWasConsonant = true; i += 2; continue
                               }
                           }
 
@@ -1050,14 +1084,11 @@ jobs:
                               val ok = if (caseSensitive) input.startsWith(key, i) else input.regionMatches(i, key, 0, key.length, true)
                               if (ok) {
                                   if (prevWasConsonant && key.equals("y", true)) {
-                                      sb.append("্য")
-                                      prevWasConsonant = true
+                                      sb.append("্য"); prevWasConsonant = true
                                   } else if (prevWasConsonant && key.equals("w", true)) {
-                                      sb.append("্ব")
-                                      prevWasConsonant = true
+                                      sb.append("্ব"); prevWasConsonant = true
                                   } else if (key == "Z") {
-                                      sb.append("্য")
-                                      prevWasConsonant = true
+                                      sb.append("্য"); prevWasConsonant = true
                                   } else {
                                       if (enableConjuncts && prevWasConsonant && !isNonJoinableEnding(sb.toString()) && value != "ং") {
                                           sb.append("্")
@@ -1065,16 +1096,10 @@ jobs:
                                       sb.append(value)
                                       prevWasConsonant = (value != "ং")
                                   }
-                                  i += key.length
-                                  matched = true
-                                  break
+                                  i += key.length; matched = true; break
                               }
                           }
-                          if (!matched) {
-                              sb.append(ch)
-                              i++
-                              prevWasConsonant = false
-                          }
+                          if (!matched) { sb.append(ch); i++; prevWasConsonant = false }
                       }
                   }
                   return sb.toString()
@@ -1086,30 +1111,27 @@ jobs:
                   return convertPhonetic(input, enableConjuncts = true)
               }
 
-              fun getSuggestions(
+              fun getBanglaSuggestions(
                   raw: String,
                   personalMatches: List<String> = emptyList(),
+                  googleMatches: List<String> = emptyList(),
                   maxCount: Int = 6
               ): List<String> {
                   if (raw.isEmpty()) return emptyList()
                   val lower = raw.lowercase()
                   val out = mutableListOf<String>()
-                  fun addUnique(s: String) {
-                      if (s.isNotBlank() && s !in out) out.add(s)
-                  }
+                  fun addUnique(s: String) { if (s.isNotBlank() && s !in out) out.add(s) }
 
                   for (pm in personalMatches) addUnique(pm)
+                  for (gm in googleMatches) addUnique(gm)
                   commonWords[lower]?.let { addUnique(it) }
 
                   val withConjunct = convertPhonetic(raw, enableConjuncts = true)
                   addUnique(withConjunct)
-
                   if (withConjunct.contains("স্ত")) addUnique(withConjunct.replace("স্ত", "ষ্ট"))
-                  if (withConjunct.endsWith("ো") && withConjunct.length > 2) addUnique(withConjunct.dropLast(1))
-
                   addUnique(convertPhonetic(raw, enableConjuncts = false))
 
-                  if (lower.length >= 2) {
+                  if (lower.length >= 2 && out.size < maxCount - 1) {
                       for ((k, v) in commonWords) {
                           if (k != lower && k.startsWith(lower)) {
                               addUnique(v)
@@ -1117,7 +1139,27 @@ jobs:
                           }
                       }
                   }
+                  addUnique(raw)
+                  return out.take(maxCount)
+              }
 
+              fun getEnglishSuggestions(
+                  raw: String,
+                  personalMatches: List<String> = emptyList(),
+                  googleMatches: List<String> = emptyList(),
+                  maxCount: Int = 5
+              ): List<String> {
+                  if (raw.isEmpty()) return emptyList()
+                  val lower = raw.lowercase()
+                  val out = mutableListOf<String>()
+                  fun addUnique(s: String) { if (s.isNotBlank() && s !in out) out.add(s) }
+
+                  for (pm in personalMatches) addUnique(pm)
+                  for (gm in googleMatches) addUnique(gm)
+                  englishCorrections[lower]?.let { corrected ->
+                      val matchedCase = if (raw[0].isUpperCase()) corrected.replaceFirstChar { it.uppercase() } else corrected
+                      addUnique(matchedCase)
+                  }
                   addUnique(raw)
                   return out.take(maxCount)
               }
@@ -1313,8 +1355,7 @@ jobs:
 
                   btnSelectKeyboard.setOnClickListener {
                       savePrefs()
-                      val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                      imm.showInputMethodPicker()
+                      (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
                   }
 
                   btnManageDict.setOnClickListener { showManageDictionaryDialog() }
@@ -1489,7 +1530,7 @@ jobs:
               }
 
               private fun getCurrentVersionName(): String {
-                  return try { packageManager.getPackageInfo(packageName, 0).versionName ?: "14.0" } catch (_: Exception) { "14.0" }
+                  return try { packageManager.getPackageInfo(packageName, 0).versionName ?: "15.0" } catch (_: Exception) { "15.0" }
               }
 
               private fun isNewerVersion(remote: String, local: String): Boolean {
@@ -1645,6 +1686,7 @@ jobs:
           import android.os.Build
           import android.os.Handler
           import android.os.Looper
+          import android.text.InputType
           import android.util.Base64
           import android.view.Gravity
           import android.view.KeyEvent
@@ -1678,10 +1720,11 @@ jobs:
               private var selectedLangIdx = 0
               private var isShiftOrAlt = false
               private var isSymbolsPage = false
-              private var showKeys = true
+              private var isNumpadPage = false
 
               private val wordBuffer = StringBuilder()
               private var currentSuggestions: List<String> = emptyList()
+              private var suggestionJob: Job? = null
               private var suggestionScrollView: HorizontalScrollView? = null
               private var suggestionChipRow: LinearLayout? = null
               private var rootKeyboardView: LinearLayout? = null
@@ -1694,6 +1737,7 @@ jobs:
 
               private var btnMic: ImageView? = null
               private var btnPolish: ImageView? = null
+              private var btnNumpadToggle: TextView? = null
               private var keysContainer: LinearLayout? = null
               private val langButtons = mutableListOf<TextView>()
 
@@ -1727,7 +1771,7 @@ jobs:
               private val imeScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
               private val httpClient = OkHttpClient.Builder()
                   .connectTimeout(12, TimeUnit.SECONDS)
-                  .readTimeout(32, TimeUnit.SECONDS)
+                  .readTimeout(35, TimeUnit.SECONDS)
                   .build()
 
               override fun onCreateInputView(): View {
@@ -1766,8 +1810,9 @@ jobs:
                                   selectedLangIdx = i
                                   isShiftOrAlt = false
                                   isSymbolsPage = false
+                                  isNumpadPage = false
                                   prefs.edit().putInt("voice_lang_idx", i).apply()
-                                  updateLangButtonsUI(dp)
+                                  updateToolbarUI(dp)
                                   rebuildKeyGrid(dp)
                               }
                           }
@@ -1775,6 +1820,23 @@ jobs:
                       langButtons.add(btn)
                       topRow.addView(btn)
                   }
+
+                  val numpadBtn = TextView(this).apply {
+                      text = "123"
+                      textSize = 11.5f
+                      gravity = Gravity.CENTER
+                      setTypeface(null, Typeface.BOLD)
+                      layoutParams = LinearLayout.LayoutParams((38 * dp).toInt(), barHeight).apply { marginEnd = (4 * dp).toInt() }
+                      setOnClickListener {
+                          commitCurrentWord(addSpace = false)
+                          isNumpadPage = !isNumpadPage
+                          if (isNumpadPage) isSymbolsPage = false
+                          updateToolbarUI(dp)
+                          rebuildKeyGrid(dp)
+                      }
+                  }
+                  btnNumpadToggle = numpadBtn
+                  topRow.addView(numpadBtn)
 
                   val polishBtn = ImageView(this).apply {
                       setImageResource(R.drawable.ic_polish_modern)
@@ -1804,27 +1866,11 @@ jobs:
                   topRow.addView(micBtn)
 
                   topRow.addView(ImageView(this).apply {
-                      setImageResource(R.drawable.ic_keyboard_modern)
-                      scaleType = ImageView.ScaleType.CENTER_INSIDE
-                      val pad = (6 * dp).toInt()
-                      setPadding(pad, pad, pad, pad)
-                      layoutParams = LinearLayout.LayoutParams((33 * dp).toInt(), barHeight).apply { marginEnd = (4 * dp).toInt() }
-                      background = GradientDrawable().apply {
-                          setColor(Color.parseColor("#1E293B"))
-                          cornerRadius = 8 * dp
-                      }
-                      setOnClickListener {
-                          showKeys = !showKeys
-                          keysContainer?.visibility = if (showKeys) View.VISIBLE else View.GONE
-                      }
-                  })
-
-                  topRow.addView(ImageView(this).apply {
                       setImageResource(R.drawable.ic_globe_modern)
                       scaleType = ImageView.ScaleType.CENTER_INSIDE
                       val pad = (6 * dp).toInt()
                       setPadding(pad, pad, pad, pad)
-                      layoutParams = LinearLayout.LayoutParams((33 * dp).toInt(), barHeight)
+                      layoutParams = LinearLayout.LayoutParams((34 * dp).toInt(), barHeight)
                       background = GradientDrawable().apply {
                           setColor(Color.parseColor("#1E293B"))
                           cornerRadius = 8 * dp
@@ -1852,14 +1898,11 @@ jobs:
                   suggestionChipRow = chipRow
                   root.addView(scrollStrip)
 
-                  val grid = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      visibility = if (showKeys) View.VISIBLE else View.GONE
-                  }
+                  val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                   keysContainer = grid
                   root.addView(grid)
 
-                  updateLangButtonsUI(dp)
+                  updateToolbarUI(dp)
                   updateMicButtonUI(dp)
                   rebuildKeyGrid(dp)
                   return root
@@ -1868,13 +1911,25 @@ jobs:
               override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
                   super.onStartInputView(info, restarting)
                   PersonalDictionaryManager.invalidateCache()
+                  suggestionJob?.cancel()
                   wordBuffer.clear()
                   currentSuggestions = emptyList()
                   suggestionScrollView?.visibility = View.GONE
+
+                  val dp = resources.displayMetrics.density
+                  val inputClass = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
+                  val wantsNumeric = (inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE)
+                  if (wantsNumeric != isNumpadPage) {
+                      isNumpadPage = wantsNumeric
+                      isSymbolsPage = false
+                      updateToolbarUI(dp)
+                      rebuildKeyGrid(dp)
+                  }
               }
 
               override fun onFinishInputView(finishingInput: Boolean) {
                   super.onFinishInputView(finishingInput)
+                  suggestionJob?.cancel()
                   dismissKeyPreviewNow()
                   wordBuffer.clear()
                   currentSuggestions = emptyList()
@@ -1937,7 +1992,7 @@ jobs:
               private fun updateSuggestionStrip() {
                   val scroll = suggestionScrollView ?: return
                   val row = suggestionChipRow ?: return
-                  val dp = resources.displayMetrics.density
+                  suggestionJob?.cancel()
 
                   if (wordBuffer.isEmpty()) {
                       currentSuggestions = emptyList()
@@ -1947,12 +2002,38 @@ jobs:
                   }
 
                   val raw = wordBuffer.toString()
+                  val langIdxSnapshot = selectedLangIdx
                   val personalMatches = PersonalDictionaryManager.findPrefixMatches(this, raw, limit = 3)
-                  val suggestions = when (selectedLangIdx) {
-                      0 -> BanglishConverter.getSuggestions(raw, personalMatches, maxCount = 6)
-                      3 -> if (personalMatches.isNotEmpty()) personalMatches + raw else emptyList()
+
+                  val instantList = when (langIdxSnapshot) {
+                      0 -> BanglishConverter.getBanglaSuggestions(raw, personalMatches, emptyList(), maxCount = 6)
+                      3 -> BanglishConverter.getEnglishSuggestions(raw, personalMatches, emptyList(), maxCount = 5)
                       else -> emptyList()
                   }
+                  renderSuggestionChips(instantList, langIdxSnapshot, raw)
+
+                  if ((langIdxSnapshot == 0 || langIdxSnapshot == 3) && raw.length >= 2) {
+                      suggestionJob = imeScope.launch {
+                          delay(95L)
+                          val googleList = withContext(Dispatchers.IO) {
+                              GoogleInputHelper.fetchSuggestions(raw, isBangla = (langIdxSnapshot == 0), limit = 5)
+                          }
+                          if (wordBuffer.toString() == raw && selectedLangIdx == langIdxSnapshot && googleList.isNotEmpty()) {
+                              val merged = if (langIdxSnapshot == 0) {
+                                  BanglishConverter.getBanglaSuggestions(raw, personalMatches, googleList, maxCount = 6)
+                              } else {
+                                  BanglishConverter.getEnglishSuggestions(raw, personalMatches, googleList, maxCount = 5)
+                              }
+                              renderSuggestionChips(merged, langIdxSnapshot, raw)
+                          }
+                      }
+                  }
+              }
+
+              private fun renderSuggestionChips(suggestions: List<String>, langIdx: Int, raw: String) {
+                  val scroll = suggestionScrollView ?: return
+                  val row = suggestionChipRow ?: return
+                  val dp = resources.displayMetrics.density
 
                   currentSuggestions = suggestions
                   row.removeAllViews()
@@ -1961,8 +2042,10 @@ jobs:
                       return
                   }
 
-                  if (selectedLangIdx == 0) {
+                  if (langIdx == 0) {
                       currentInputConnection?.setComposingText(suggestions[0], 1)
+                  } else if (langIdx == 3) {
+                      currentInputConnection?.setComposingText(raw, 1)
                   }
 
                   for (i in suggestions.indices) {
@@ -1992,13 +2075,10 @@ jobs:
               }
 
               private fun commitSpecificWord(chosen: String, addSpace: Boolean) {
-                  val rawLen = wordBuffer.length
+                  suggestionJob?.cancel()
                   wordBuffer.clear()
                   currentSuggestions = emptyList()
                   suggestionScrollView?.visibility = View.GONE
-                  if (selectedLangIdx == 3 && rawLen > 0) {
-                      currentInputConnection?.deleteSurroundingText(rawLen, 0)
-                  }
                   currentInputConnection?.commitText(if (addSpace) "$chosen " else chosen, 1)
               }
 
@@ -2007,7 +2087,7 @@ jobs:
                       val raw = wordBuffer.toString()
                       val topChoice = when (selectedLangIdx) {
                           0 -> currentSuggestions.firstOrNull() ?: BanglishConverter.convert(raw)
-                          3 -> PersonalDictionaryManager.lookup(this, raw) ?: raw
+                          3 -> currentSuggestions.firstOrNull() ?: raw
                           else -> raw
                       }
                       commitSpecificWord(topChoice, addSpace)
@@ -2019,9 +2099,9 @@ jobs:
               private fun performSingleBackspace() {
                   if (wordBuffer.isNotEmpty()) {
                       wordBuffer.deleteCharAt(wordBuffer.length - 1)
-                      if (selectedLangIdx != 0) currentInputConnection?.deleteSurroundingText(1, 0)
                       if (wordBuffer.isEmpty()) {
-                          if (selectedLangIdx == 0) currentInputConnection?.setComposingText("", 1)
+                          suggestionJob?.cancel()
+                          currentInputConnection?.setComposingText("", 1)
                           currentSuggestions = emptyList()
                           suggestionScrollView?.visibility = View.GONE
                       } else {
@@ -2087,9 +2167,129 @@ jobs:
               }
 
               @SuppressLint("ClickableViewAccessibility")
+              private fun buildNumpadGrid(container: LinearLayout, dp: Float) {
+                  val rowH = (46 * dp).toInt()
+                  val numRows = listOf(
+                      listOf("-", "1", "2", "3", "+"),
+                      listOf("/", "4", "5", "6", ","),
+                      listOf("*", "7", "8", "9", "⌫"),
+                      listOf("ABC", "Space", "0", ".", "↵")
+                  )
+                  val weights = listOf(0.85f, 1.25f, 1.25f, 1.25f, 0.95f)
+
+                  for (row in numRows) {
+                      val rowLayout = LinearLayout(this).apply {
+                          orientation = LinearLayout.HORIZONTAL
+                          gravity = Gravity.CENTER
+                          layoutParams = LinearLayout.LayoutParams(
+                              LinearLayout.LayoutParams.MATCH_PARENT,
+                              LinearLayout.LayoutParams.WRAP_CONTENT
+                          ).apply { bottomMargin = (5 * dp).toInt() }
+                      }
+
+                      for (i in row.indices) {
+                          val label = row[i]
+                          val isDigit = label.length == 1 && label[0].isDigit()
+                          val bgColor = when (label) {
+                              "↵" -> "#4F46E5"
+                              "ABC" -> "#312E81"
+                              else -> if (isDigit) "#273244" else "#1E293B"
+                          }
+                          val txtColor = when (label) {
+                              "⌫" -> "#F87171"
+                              "ABC" -> "#38BDF8"
+                              else -> "#FFFFFF"
+                          }
+                          val txtSize = when (label) {
+                              "ABC", "Space" -> 13.5f
+                              else -> if (isDigit) 21f else 18f
+                          }
+
+                          val keyView = TextView(this).apply {
+                              text = label
+                              textSize = txtSize
+                              setTypeface(null, Typeface.BOLD)
+                              setTextColor(Color.parseColor(txtColor))
+                              gravity = Gravity.CENTER
+                              background = GradientDrawable().apply {
+                                  setColor(Color.parseColor(bgColor))
+                                  cornerRadius = 9 * dp
+                              }
+                              layoutParams = LinearLayout.LayoutParams(0, rowH, weights[i]).apply {
+                                  marginStart = (2.5f * dp).toInt()
+                                  marginEnd = (2.5f * dp).toInt()
+                              }
+                          }
+
+                          when (label) {
+                              "⌫" -> {
+                                  keyView.setOnTouchListener { v, event ->
+                                      when (event.action) {
+                                          MotionEvent.ACTION_DOWN -> {
+                                              v.alpha = 0.65f
+                                              performSingleBackspace()
+                                              uiHandler.removeCallbacks(repeatBackspaceRunnable)
+                                              uiHandler.postDelayed(repeatBackspaceRunnable, 380L)
+                                              true
+                                          }
+                                          MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                              v.alpha = 1.0f
+                                              uiHandler.removeCallbacks(repeatBackspaceRunnable)
+                                              true
+                                          }
+                                          else -> false
+                                      }
+                                  }
+                              }
+                              "ABC" -> {
+                                  keyView.setOnClickListener {
+                                      isNumpadPage = false
+                                      isSymbolsPage = false
+                                      updateToolbarUI(dp)
+                                      rebuildKeyGrid(dp)
+                                  }
+                              }
+                              "Space" -> keyView.setOnClickListener { currentInputConnection?.commitText(" ", 1) }
+                              "↵" -> keyView.setOnClickListener { performEnterAction() }
+                              else -> {
+                                  keyView.setOnTouchListener { v, event ->
+                                      when (event.action) {
+                                          MotionEvent.ACTION_DOWN -> { v.alpha = 0.7f; showKeyPreview(v, label, false); true }
+                                          MotionEvent.ACTION_UP -> { v.alpha = 1.0f; scheduleDismissKeyPreview(80L); currentInputConnection?.commitText(label, 1); true }
+                                          MotionEvent.ACTION_CANCEL -> { v.alpha = 1.0f; dismissKeyPreviewNow(); true }
+                                          else -> false
+                                      }
+                                  }
+                              }
+                          }
+                          rowLayout.addView(keyView)
+                      }
+                      container.addView(rowLayout)
+                  }
+              }
+
+              private fun performEnterAction() {
+                  commitCurrentWord(addSpace = false)
+                  val ic = currentInputConnection ?: return
+                  val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
+                  if (action == EditorInfo.IME_ACTION_SEND || action == EditorInfo.IME_ACTION_SEARCH || action == EditorInfo.IME_ACTION_GO) {
+                      ic.performEditorAction(action)
+                  } else {
+                      ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+                      ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+                  }
+              }
+
+              @SuppressLint("ClickableViewAccessibility")
               private fun rebuildKeyGrid(dp: Float) {
                   val container = keysContainer ?: return
                   container.removeAllViews()
+
+                  if (isNumpadPage) {
+                      buildNumpadGrid(container, dp)
+                      return
+                  }
+
                   val rows = getKeyRows()
                   val keyHeight = if (rows.size >= 4) (38 * dp).toInt() else (44 * dp).toInt()
 
@@ -2107,10 +2307,10 @@ jobs:
 
                       if (isLastLetterRow) {
                           rowLayout.addView(TextView(this).apply {
-                              text = if (isSymbolsPage) "=\\<" else if (selectedLangIdx == 0 || selectedLangIdx == 3) "⇧" else "1/2"
-                              textSize = 15f
+                              text = if (isSymbolsPage) "123" else if (selectedLangIdx == 0 || selectedLangIdx == 3) "⇧" else "1/2"
+                              textSize = 14.5f
                               setTypeface(null, Typeface.BOLD)
-                              setTextColor(if (isShiftOrAlt) Color.parseColor("#38BDF8") else Color.parseColor("#E2E8F0"))
+                              setTextColor(if (isShiftOrAlt || isSymbolsPage) Color.parseColor("#38BDF8") else Color.parseColor("#E2E8F0"))
                               gravity = Gravity.CENTER
                               background = GradientDrawable().apply {
                                   setColor(if (isShiftOrAlt) Color.parseColor("#334155") else Color.parseColor("#1E293B"))
@@ -2121,8 +2321,15 @@ jobs:
                                   marginEnd = (3 * dp).toInt()
                               }
                               setOnClickListener {
-                                  isShiftOrAlt = !isShiftOrAlt
-                                  rebuildKeyGrid(dp)
+                                  if (isSymbolsPage) {
+                                      isSymbolsPage = false
+                                      isNumpadPage = true
+                                      updateToolbarUI(dp)
+                                      rebuildKeyGrid(dp)
+                                  } else {
+                                      isShiftOrAlt = !isShiftOrAlt
+                                      rebuildKeyGrid(dp)
+                                  }
                               }
                           })
                       }
@@ -2208,9 +2415,13 @@ jobs:
                                       keyCell.scaleY = 1.0f
                                       scheduleDismissKeyPreview(90L)
                                       if (!longPressTriggered) {
-                                          if (!isSymbolsPage && ch[0].isLetter() && (selectedLangIdx == 0 || selectedLangIdx == 3)) {
+                                          if (isSymbolsPage) {
+                                              commitCurrentWord(addSpace = false)
+                                              currentInputConnection?.commitText(ch, 1)
+                                              isSymbolsPage = false
+                                              rebuildKeyGrid(dp)
+                                          } else if (ch[0].isLetter() && (selectedLangIdx == 0 || selectedLangIdx == 3)) {
                                               wordBuffer.append(ch)
-                                              if (selectedLangIdx == 3) currentInputConnection?.commitText(ch, 1)
                                               updateSuggestionStrip()
                                           } else {
                                               commitCurrentWord(addSpace = false)
@@ -2308,36 +2519,31 @@ jobs:
                   bottomRow.addView(makeGboardKey(commaChar, 0.9f, "#273244", "#FFFFFF", 18f, 8f) {
                       commitCurrentWord(addSpace = false)
                       currentInputConnection?.commitText(commaChar, 1)
+                      if (isSymbolsPage) { isSymbolsPage = false; rebuildKeyGrid(dp) }
                   })
 
                   bottomRow.addView(makeGboardKey(spaceLabels[selectedLangIdx], 3.8f, "#273244", "#CBD5E1", 13.5f, 8f) {
                       commitCurrentWord(addSpace = true)
+                      if (isSymbolsPage) { isSymbolsPage = false; rebuildKeyGrid(dp) }
                   })
 
                   val periodChar = if (selectedLangIdx == 0) "।" else if (selectedLangIdx == 1) "۔" else "."
                   bottomRow.addView(makeGboardKey(periodChar, 0.9f, "#273244", "#FFFFFF", 18f, 8f) {
                       commitCurrentWord(addSpace = false)
                       currentInputConnection?.commitText(periodChar, 1)
+                      if (isSymbolsPage) { isSymbolsPage = false; rebuildKeyGrid(dp) }
                   })
 
                   bottomRow.addView(makeGboardKey("↵", 1.35f, "#4F46E5", "#FFFFFF", 18f, 21f) {
-                      commitCurrentWord(addSpace = false)
-                      val ic = currentInputConnection ?: return@makeGboardKey
-                      val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
-                      if (action == EditorInfo.IME_ACTION_SEND || action == EditorInfo.IME_ACTION_SEARCH || action == EditorInfo.IME_ACTION_GO) {
-                          ic.performEditorAction(action)
-                      } else {
-                          ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-                          ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
-                      }
+                      performEnterAction()
                   })
 
                   container.addView(bottomRow)
               }
 
-              private fun updateLangButtonsUI(dp: Float) {
+              private fun updateToolbarUI(dp: Float) {
                   for (i in langButtons.indices) {
-                      val selected = (i == selectedLangIdx)
+                      val selected = (!isNumpadPage && i == selectedLangIdx)
                       langButtons[i].apply {
                           setTextColor(if (selected) Color.WHITE else Color.parseColor("#94A3B8"))
                           background = GradientDrawable().apply {
@@ -2345,6 +2551,14 @@ jobs:
                               cornerRadius = 8 * dp
                               if (selected) setStroke((1.3f * dp).toInt(), Color.parseColor("#38BDF8"))
                           }
+                      }
+                  }
+                  btnNumpadToggle?.apply {
+                      setTextColor(if (isNumpadPage) Color.WHITE else Color.parseColor("#38BDF8"))
+                      background = GradientDrawable().apply {
+                          setColor(if (isNumpadPage) Color.parseColor("#0EA5E9") else Color.parseColor("#1E293B"))
+                          cornerRadius = 8 * dp
+                          if (isNumpadPage) setStroke((1.3f * dp).toInt(), Color.parseColor("#FDE047"))
                       }
                   }
               }
@@ -2394,7 +2608,7 @@ jobs:
                   if (isPolishing || isRecording || isProcessing) return
                   commitCurrentWord(addSpace = false)
                   val ic = currentInputConnection ?: return
-                  val fullText = ((ic.getTextBeforeCursor(2500, 0)?.toString() ?: "") +
+                  val fullText = ((ic.getTextBeforeCursor(3000, 0)?.toString() ?: "") +
                       (ic.getTextAfterCursor(500, 0)?.toString() ?: "")).trim()
                   if (fullText.isEmpty()) {
                       Toast.makeText(this, "Write or speak text first to polish.", Toast.LENGTH_SHORT).show()
@@ -2412,14 +2626,30 @@ jobs:
 
                   imeScope.launch {
                       val (polished, err) = withContext(Dispatchers.IO) {
-                          sendPolishRequest(fullText, targetLang, keys)
+                          val sysPrompt = """
+                              You are a Wispr Flow-grade editorial writing assistant for $targetLang.
+                              Transform rough, messy, unpunctuated, or dictated text into crisp, publication-ready, natural $targetLang while preserving 100% of the author's exact meaning and tone.
+                              STRICT EDITORIAL RULES:
+                              1. SELF-CORRECTIONS: If the draft contains a correction (e.g., "5 tay na na 6 tay asbo" / "tomorrow wait actually Friday"), keep ONLY the final intended version.
+                              2. FILLER & CLUTTER REMOVAL: Remove all stutters, filler words ("মানে", "ইয়ে", "আচ্ছা", "um", "uh", "like"), and accidental word repetitions.
+                              3. FLAWLESS SPELLING & GRAMMAR: Fix all typos, broken Bangla conjuncts (যুক্তাক্ষর), verb tense slips, and awkward phrasing so every sentence flows effortlessly.
+                              4. EXACT PUNCTUATION & STRUCTURE:
+                                 - Bengali: Proper দাঁড়ি (।), কমা (,), প্রশ্নবোধক (?), বিস্ময়বোধক (!).
+                                 - Urdu: Proper (۔), (،), (؟).
+                                 - Arabic: Proper (.), (،), (؟).
+                                 - English: Clean capitalization, periods (.), commas (,), question marks (?).
+                                 - If the text mentions multiple points or steps, format them cleanly with line breaks or concise paragraphs.
+                              5. If the text is Banglish or mixed language, convert and polish it seamlessly into natural $targetLang.
+                              6. Output ONLY the final polished text ready to send. Never add intro, notes, or quotation marks.
+                          """.trimIndent()
+                          callGeminiMultiKey(sysPrompt, "Rewrite and polish cleanly into $targetLang:\n$fullText", null, keys, preferQuality = true)
                       }
                       isPolishing = false
                       btnPolish?.alpha = 1.0f
 
                       if (!polished.isNullOrBlank()) {
                           val curIc = currentInputConnection ?: return@launch
-                          val curBefore = curIc.getTextBeforeCursor(2500, 0)?.length ?: 0
+                          val curBefore = curIc.getTextBeforeCursor(3000, 0)?.length ?: 0
                           val curAfter = curIc.getTextAfterCursor(500, 0)?.length ?: 0
                           curIc.beginBatchEdit()
                           curIc.deleteSurroundingText(curBefore, curAfter)
@@ -2429,25 +2659,6 @@ jobs:
                           Toast.makeText(this@MutarzimVoiceImeService, err, Toast.LENGTH_SHORT).show()
                       }
                   }
-              }
-
-              private fun sendPolishRequest(rawText: String, targetLang: String, keys: List<String>): Pair<String?, String> {
-                  val sysPrompt = """
-                      You are an expert editor and proofreader specializing in $targetLang.
-                      Polish, properly punctuate, and cleanly organize the user's draft text without changing its core meaning or tone.
-                      RULES:
-                      1. Fix all spelling mistakes, missing conjuncts (যুক্তাক্ষর), and grammar errors.
-                      2. Insert proper punctuation naturally everywhere needed:
-                         - Bengali: দাঁড়ি (।), কমা (,), প্রশ্নবোধক (?), বিস্ময়বোধক (!).
-                         - Urdu: (۔), (،), (؟).
-                         - Arabic: (.), (،), (؟).
-                         - English: periods (.), commas (,), question marks (?), and capitalization.
-                      3. Break run-on lines into clear, smooth, well-structured sentences (and paragraphs if long).
-                      4. Remove stutters, filler words, or accidental repetitions.
-                      5. If the text is Banglish or another language, rewrite smoothly into polished $targetLang.
-                      6. Output ONLY the final polished text ready to send. No explanations or quotes.
-                  """.trimIndent()
-                  return callGeminiMultiKey(sysPrompt, "Polish and punctuate this into clean $targetLang:\n$rawText", null, keys)
               }
 
               private fun toggleRecording(dp: Float) {
@@ -2512,21 +2723,19 @@ jobs:
                           val b64 = try { Base64.encodeToString(file.readBytes(), Base64.NO_WRAP) } catch (_: Exception) { null }
                           if (b64 == null) Pair(null, "Audio read failed") else {
                               val sysPrompt = """
-                                  You are an elite voice-to-text editor converting spoken audio into spotless, well-structured, properly punctuated $targetLang.
+                                  You are a Wispr Flow-level voice dictation engine converting spoken audio into spotless, structured, naturally punctuated $targetLang.
                                   STRICT RULES:
-                                  1. NEVER output raw unpunctuated run-on text. ALWAYS divide speech into clear sentences with exact punctuation:
-                                     - Bengali: MUST end sentences with দাঁড়ি (।), use কমা (,) between clauses, and (?) for questions.
-                                     - Urdu: MUST use (۔), (،), (؟).
-                                     - Arabic: MUST use (.), (،), (؟).
-                                     - English: MUST use proper capitalization, periods (.), commas (,), and (?).
-                                  2. Remove spoken hesitations, filler words (মানে, ইয়ে, আচ্ছা, um, uh), false starts, and repetitions while keeping 100% of the speaker's exact intent.
-                                  3. If spoken in $targetLang, refine cleanly in $targetLang. If spoken in another language, translate and polish naturally into $targetLang.
-                                  4. Example (Bengali):
-                                     Spoken: "এই যে মানে আমি এখন বাজারে যাচ্ছি তোমার কিছু লাগবে নাকি বলো তো তাড়াতাড়ি"
-                                     Output: আমি এখন বাজারে যাচ্ছি, তোমার কি কিছু লাগবে? তাড়াতাড়ি বলো।
-                                  5. Output ONLY the final ready-to-send text. No intro, no labels, no quotes.
+                                  1. HANDLE SELF-CORRECTIONS: If the speaker changes their mind mid-sentence (e.g. "কাল ৪টায়—না না ৫টায় আসব"), output ONLY the corrected final thought ("কাল ৫টায় আসব।").
+                                  2. CLEAN EDITORIAL FLOW: Strip all vocal fillers ("মানে", "ইয়ে", "আচ্ছা", "হুম", "um", "uh"), stutters, and repetitions. Elevate messy speech into crisp, natural prose without altering intent or formality.
+                                  3. MANDATORY PUNCTUATION:
+                                     - Bengali: ALWAYS use proper দাঁড়ি (।), কমা (,), প্রশ্নবোধক (?), বিস্ময়বোধক (!).
+                                     - Urdu: ALWAYS use (۔), (،), (؟).
+                                     - Arabic: ALWAYS use (.), (،), (؟).
+                                     - English: ALWAYS use proper capitalization, periods (.), commas (,), and (?).
+                                  4. If spoken in $targetLang, polish cleanly in $targetLang. If spoken in another language, translate and polish smoothly into $targetLang.
+                                  5. Output ONLY the final ready-to-send text. Zero commentary, zero quotes.
                               """.trimIndent()
-                              callGeminiMultiKey(sysPrompt, "Listen and output the polished, cleanly punctuated $targetLang message:", b64, keys)
+                              callGeminiMultiKey(sysPrompt, "Listen carefully and output the Wispr-polished $targetLang message:", b64, keys, preferQuality = false)
                           }
                       }
                       file.delete()
@@ -2540,9 +2749,16 @@ jobs:
                   }
               }
 
-              private fun callGeminiMultiKey(sysPrompt: String, userText: String, base64Audio: String?, keys: List<String>): Pair<String?, String> {
+              private fun callGeminiMultiKey(
+                  sysPrompt: String,
+                  userText: String,
+                  base64Audio: String?,
+                  keys: List<String>,
+                  preferQuality: Boolean
+              ): Pair<String?, String> {
                   val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
-                  val models = if (prefs.getInt("model_pref_idx", 0) == 1) {
+                  val useQualityFirst = preferQuality || (prefs.getInt("model_pref_idx", 0) == 1)
+                  val models = if (useQualityFirst) {
                       listOf("gemini-3.8-flash", "gemini-3.5-flash-lite")
                   } else {
                       listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")
@@ -2567,7 +2783,7 @@ jobs:
                               val requestJson = JSONObject().apply {
                                   put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sysPrompt))))
                                   put("contents", JSONArray().put(JSONObject().put("parts", parts)))
-                                  put("generationConfig", JSONObject().put("temperature", 0.2))
+                                  put("generationConfig", JSONObject().put("temperature", 0.15))
                               }
                               val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
                               val req = Request.Builder()
@@ -2977,7 +3193,6 @@ jobs:
                   })
                   container.addView(header)
 
-                  // 2-Mode Switch: [বাংলা → EN / AR / UR] | [English → BN / AR / UR]
                   val modeRow = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       layoutParams = LinearLayout.LayoutParams(
@@ -3236,7 +3451,19 @@ jobs:
 
               private fun translateChatTextFast(text: String): String {
                   if (apiKeys.isNotEmpty() && modeIdx != 3) {
-                      callGeminiTextMultiKey("Translate this message accurately and naturally into $targetLang. Output ONLY the translation:\n$text")?.let { return it }
+                      val prompt = """
+                          Translate this chat message accurately and naturally into $targetLang.
+                          STRICT RULES:
+                          - If the message is in Urdu or Arabic, ALWAYS output BOTH lines:
+                            • [Clear Roman/English pronunciation of the Urdu or Arabic message]
+                            ➜ [Smooth, natural $targetLang translation]
+                          - For all other languages (English, Bengali, etc.), output ONLY the natural $targetLang translation.
+                          - No intro, no labels, no quotes.
+
+                          Message:
+                          $text
+                      """.trimIndent()
+                      callGeminiTextMultiKey(prompt)?.let { return it }
                   }
                   return callInstantWebTranslate(text) ?: "Translation unavailable."
               }
@@ -3823,9 +4050,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v14.0"
+          TAG="v15.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
-            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Personal Dictionary CRUD + Export, Juktakkhor Banglish with Gboard-style word suggestions, Key-blink enlarged preview, Sparkle Polish/Justify button, and Bilingual Bangla/English 4-Way Dictionary."
+            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Live Google Bangla/English suggestions, dedicated 123 Numpad, ?123 auto-return to ABC, Wispr-quality Voice & Polish, and Urdu/Arabic Roman pronunciation on instant chat drag."
           fi
