@@ -80,8 +80,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 22
-                  versionName = "21.1"
+                  versionCode = 21
+                  versionName = "21.0"
               }
 
               buildTypes {
@@ -367,7 +367,7 @@ jobs:
                           android:paddingTop="4dp"
                           android:paddingRight="10dp"
                           android:paddingBottom="4dp"
-                          android:text="v21.1"
+                          android:text="v21.0"
                           android:textColor="#38BDF8"
                           android:textSize="12sp"
                           android:textStyle="bold" />
@@ -554,7 +554,7 @@ jobs:
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
                       android:layout_marginTop="12dp"
-                      android:text="🔊 Audio Pronunciation Voice"
+                      android:text="Audio Pronunciation Engine"
                       android:textColor="#E2E8F0"
                       android:textSize="14sp"
                       android:textStyle="bold" />
@@ -571,30 +571,13 @@ jobs:
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
                       android:layout_marginTop="12dp"
-                      android:text="🎧 What to Hear (Voice Content)"
+                      android:text="Voice Read Mode (UR/AR Only or Both)"
                       android:textColor="#E2E8F0"
                       android:textSize="14sp"
                       android:textStyle="bold" />
 
                   <Spinner
-                      android:id="@+id/spinnerVoiceContent"
-                      android:layout_width="match_parent"
-                      android:layout_height="46dp"
-                      android:layout_marginTop="6dp"
-                      android:background="#1E293B"
-                      android:padding="8dp" />
-
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="12dp"
-                      android:text="📖 How to Hear (Reading Style)"
-                      android:textColor="#E2E8F0"
-                      android:textSize="14sp"
-                      android:textStyle="bold" />
-
-                  <Spinner
-                      android:id="@+id/spinnerReadMode"
+                      android:id="@+id/spinnerVoiceFilter"
                       android:layout_width="match_parent"
                       android:layout_height="46dp"
                       android:layout_marginTop="6dp"
@@ -604,24 +587,14 @@ jobs:
                   <Button
                       android:id="@+id/btnSaveSettings"
                       android:layout_width="match_parent"
-                      android:layout_height="50dp"
-                      android:layout_marginTop="16dp"
+                      android:layout_height="48dp"
+                      android:layout_marginTop="14dp"
                       android:backgroundTint="#059669"
-                      android:text="💾  Save Settings"
+                      android:text="Save Settings"
                       android:textAllCaps="false"
                       android:textColor="#FFFFFF"
-                      android:textSize="15sp"
+                      android:textSize="14.5sp"
                       android:textStyle="bold" />
-
-                  <TextView
-                      android:id="@+id/tvSaveStatus"
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="6dp"
-                      android:lineSpacingExtra="3dp"
-                      android:text="Change anything, then tap Save Settings."
-                      android:textColor="#94A3B8"
-                      android:textSize="12sp" />
 
                   <Button
                       android:id="@+id/btnStart"
@@ -832,7 +805,7 @@ jobs:
                       android:background="#1E293B"
                       android:lineSpacingExtra="5dp"
                       android:padding="14dp"
-                      android:text="What's New in v21.1:\n0. Fixed: drag/screen translation "invalid argument" error.\n1. Male teacher voice (Gemini Charon) + deeper offline voice.\n2. Faster translation: quick-chat runs in parallel, connection warm-up, AI thinking turned off.\n3. 💾 Save Settings button with a live Saved / Unsaved status.\n4. Smooth keyboard: fixed suggestion bar, no lag after tapping in the middle of text, faster dictionary and suggestions.\n5. Order Urdu ➜ Roman ➜ Bangla, voice content and reading style options."
+                      android:text="What's New in v21.0:\n1. Clear Male Teacher Voice (Charon) + instant cached replay.\n2. Strict Save Settings button that applies changes immediately.\n3. Super-fast chat, dictionary &amp; screen translation.\n4. Professional smooth keyboard typing with zero dead-gap keys &amp; fast two-thumb rollover."
                       android:textColor="#94A3B8"
                       android:textSize="12.5sp" />
 
@@ -846,6 +819,8 @@ jobs:
           import android.content.Context
           import android.media.AudioAttributes
           import android.media.MediaPlayer
+          import android.os.Handler
+          import android.os.Looper
           import android.speech.tts.TextToSpeech
           import android.speech.tts.UtteranceProgressListener
           import android.util.Base64
@@ -862,148 +837,23 @@ jobs:
           import java.io.FileOutputStream
           import java.util.Locale
           import java.util.concurrent.TimeUnit
-          import kotlin.coroutines.resume
-
-          /**
-           * Prepares text for voice. Understands the translation layout:
-           *   original line (no prefix)  /  "• " Roman pronunciation  /  "➜ " translation
-           */
-          object VoicePrep {
-              const val CONTENT_ORIGINAL = 0     // Urdu / Arabic voice only (no Bangla)
-              const val CONTENT_TRANSLATION = 1  // translation voice only
-              const val CONTENT_ALL = 2          // everything
-
-              enum class Kind { ORIGINAL, ROMAN, TRANSLATION }
-              data class Seg(val kind: Kind, val text: String)
-
-              private val urduOnlyChars = charArrayOf('پ', 'چ', 'ژ', 'گ', 'ٹ', 'ڈ', 'ڑ', 'ں', 'ے', 'ہ')
-
-              fun hasArabicScript(s: String): Boolean =
-                  s.any { it in '\u0600'..'\u06FF' || it in '\u0750'..'\u077F' || it in '\u08A0'..'\u08FF' }
-
-              fun languageName(text: String): String = when {
-                  hasArabicScript(text) -> if (text.any { it in urduOnlyChars }) "Urdu" else "Arabic"
-                  text.any { it in '\u0980'..'\u09FF' } -> "Bengali"
-                  else -> "English"
-              }
-
-              private fun parseLine(line: String): List<Seg> {
-                  val t = line.trim()
-                  if (t.isEmpty()) return emptyList()
-                  if (t.startsWith("➜")) {
-                      val body = t.removePrefix("➜").trim()
-                      return if (body.isEmpty()) emptyList() else listOf(Seg(Kind.TRANSLATION, body))
-                  }
-                  if (t.startsWith("•")) {
-                      val body = t.removePrefix("•").trim()
-                      if (body.isEmpty()) return emptyList()
-                      if (body.contains("➜")) {
-                          val before = body.substringBefore("➜").trim()
-                          val after = body.substringAfter("➜").trim()
-                          val out = mutableListOf<Seg>()
-                          if (before.isNotEmpty()) out.add(Seg(if (hasArabicScript(before)) Kind.ORIGINAL else Kind.ROMAN, before))
-                          if (after.isNotEmpty()) out.add(Seg(Kind.TRANSLATION, after))
-                          return out
-                      }
-                      return listOf(Seg(if (hasArabicScript(body)) Kind.ORIGINAL else Kind.ROMAN, body))
-                  }
-                  return listOf(Seg(Kind.ORIGINAL, t))
-              }
-
-              /** Splits the text into blocks (one sentence = one block). */
-              fun blocks(raw: String): List<List<Seg>> {
-                  val out = mutableListOf<List<Seg>>()
-                  var cur = mutableListOf<Seg>()
-                  var curHasTrans = false
-                  fun flush() {
-                      if (cur.isNotEmpty()) out.add(cur.toList())
-                      cur = mutableListOf()
-                      curHasTrans = false
-                  }
-                  for (line in raw.split("\n")) {
-                      if (line.isBlank()) { flush(); continue }
-                      val segs = parseLine(line)
-                      if (segs.isEmpty()) continue
-                      if (segs.first().kind == Kind.ORIGINAL && curHasTrans) flush()
-                      cur.addAll(segs)
-                      if (segs.any { it.kind == Kind.TRANSLATION }) curHasTrans = true
-                  }
-                  flush()
-                  return out
-              }
-
-              /** Text to be spoken for one block, according to the chosen voice content. */
-              fun speakText(block: List<Seg>, contentMode: Int): String {
-                  val originals = block.filter { it.kind == Kind.ORIGINAL }
-                  val trans = block.filter { it.kind == Kind.TRANSLATION }
-                  val picked: List<Seg> = when (contentMode) {
-                      CONTENT_ORIGINAL -> {
-                          val arabic = block.filter { it.kind != Kind.ROMAN && hasArabicScript(it.text) }
-                          if (arabic.isNotEmpty()) arabic else if (trans.isNotEmpty()) trans else originals
-                      }
-                      CONTENT_TRANSLATION -> if (trans.isNotEmpty()) trans else originals
-                      else -> block
-                  }
-                  return picked.joinToString("\n") { it.text }.replace(Regex("[ \\t]+"), " ").trim()
-              }
-
-              /** Groups texts into chunks small enough for the TTS engine. */
-              fun chunk(texts: List<String>, maxLen: Int = 1400, firstMax: Int = 450): List<String> {
-                  val out = mutableListOf<String>()
-                  val sb = StringBuilder()
-                  fun flush() {
-                      if (sb.isNotBlank()) out.add(sb.toString().trim())
-                      sb.setLength(0)
-                  }
-                  for (t in texts) {
-                      val lim = if (out.isEmpty()) firstMax else maxLen
-                      val pieces = if (t.length <= lim) listOf(t) else splitLong(t, lim)
-                      for (p in pieces) {
-                          val limNow = if (out.isEmpty()) firstMax else maxLen
-                          if (sb.isNotEmpty() && sb.length + p.length + 1 > limNow) flush()
-                          if (sb.isNotEmpty()) sb.append("\n")
-                          sb.append(p)
-                      }
-                  }
-                  flush()
-                  return out
-              }
-
-              private fun splitLong(t: String, maxLen: Int): List<String> {
-                  val sentences = t.split(Regex("(?<=[.!?۔؟।])\\s+"))
-                  val out = mutableListOf<String>()
-                  val sb = StringBuilder()
-                  for (s in sentences) {
-                      var piece = s
-                      while (piece.length > maxLen) {
-                          if (sb.isNotEmpty()) { out.add(sb.toString()); sb.setLength(0) }
-                          out.add(piece.take(maxLen))
-                          piece = piece.drop(maxLen)
-                      }
-                      if (sb.isNotEmpty() && sb.length + piece.length + 1 > maxLen) { out.add(sb.toString()); sb.setLength(0) }
-                      if (sb.isNotEmpty()) sb.append(' ')
-                      sb.append(piece)
-                  }
-                  if (sb.isNotEmpty()) out.add(sb.toString())
-                  return out
-              }
-          }
 
           class TeacherVoicePlayer(private val context: Context) {
 
               private var androidTts: TextToSpeech? = null
-              @Volatile private var ttsReady = false
-              @Volatile private var ttsDone: CompletableDeferred<Unit>? = null
+              private var ttsReady = false
               private var mediaPlayer: MediaPlayer? = null
               private var activeJob: Job? = null
+              private var currentPlayId: String? = null
+              private var stateCallback: ((String?) -> Unit)? = null
+
+              private val mainHandler = Handler(Looper.getMainLooper())
               private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-
-              // block-by-block reading state
-              private var blockCursor = 0
-              private var blockKey = ""
-              private var playingBlockIdx = -1
-
-              private val ttsClient = NetClients.tts
+              private val ttsClient = OkHttpClient.Builder()
+                  .connectTimeout(10, TimeUnit.SECONDS)
+                  .readTimeout(35, TimeUnit.SECONDS)
+                  .callTimeout(40, TimeUnit.SECONDS)
+                  .build()
 
               init {
                   androidTts = TextToSpeech(context) { status ->
@@ -1011,14 +861,29 @@ jobs:
                       if (ttsReady) {
                           androidTts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                               override fun onStart(utteranceId: String?) {}
-                              override fun onDone(utteranceId: String?) { ttsDone?.complete(Unit) }
+                              override fun onDone(utteranceId: String?) {
+                                  mainHandler.post {
+                                      if (utteranceId == currentPlayId) {
+                                          currentPlayId = null
+                                          stateCallback?.invoke(null)
+                                      }
+                                  }
+                              }
                               @Deprecated("Deprecated in Java")
-                              override fun onError(utteranceId: String?) { ttsDone?.complete(Unit) }
-                              override fun onStop(utteranceId: String?, interrupted: Boolean) { ttsDone?.complete(Unit) }
+                              override fun onError(utteranceId: String?) {
+                                  mainHandler.post {
+                                      if (utteranceId == currentPlayId) {
+                                          currentPlayId = null
+                                          stateCallback?.invoke(null)
+                                      }
+                                  }
+                              }
                           })
                       }
                   }
               }
+
+              fun getActivePlayId(): String? = if (isPlaying()) currentPlayId else null
 
               fun isPlaying(): Boolean {
                   val mpPlaying = try { mediaPlayer?.isPlaying == true } catch (_: Exception) { false }
@@ -1033,154 +898,169 @@ jobs:
                   try { mediaPlayer?.release() } catch (_: Exception) {}
                   mediaPlayer = null
                   try { androidTts?.stop() } catch (_: Exception) {}
-                  ttsDone?.complete(Unit)
+                  currentPlayId = null
+                  mainHandler.post { stateCallback?.invoke(null) }
               }
 
-              /**
-               * Main entry. Tap once = play, tap while playing = stop.
-               * Voice content  (pref voice_content_idx): 0 = Urdu/Arabic only, 1 = translation only, 2 = everything.
-               * Reading style  (pref read_mode_idx):     0 = whole text,       1 = block by block (each tap = next block).
-               */
-              fun speakSmart(rawText: String) {
-                  NetClients.warmUp()
-                  if (isPlaying()) {
-                      val replayIdx = playingBlockIdx
+              fun speakOrToggle(
+                  rawText: String,
+                  playId: String = "default",
+                  onStateChanged: ((String?) -> Unit)? = null
+              ) {
+                  if (isPlaying() && currentPlayId == playId) {
                       stop()
-                      if (replayIdx >= 0) blockCursor = replayIdx
                       Toast.makeText(context, "Audio stopped", Toast.LENGTH_SHORT).show()
                       return
                   }
-                  val prefs = context.getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
-                  val contentMode = prefs.getInt("voice_content_idx", VoicePrep.CONTENT_ORIGINAL).coerceIn(0, 2)
-                  val readMode = prefs.getInt("read_mode_idx", 0).coerceIn(0, 1)
+                  stop()
 
-                  val texts = VoicePrep.blocks(rawText)
-                      .map { VoicePrep.speakText(it, contentMode) }
-                      .filter { it.isNotBlank() }
-                  if (texts.isEmpty()) return
-
-                  if (readMode == 1 && texts.size > 1) {
-                      val key = "${rawText.hashCode()}|$contentMode"
-                      if (key != blockKey) { blockKey = key; blockCursor = 0 }
-                      val idx = blockCursor.coerceIn(0, texts.lastIndex)
-                      playingBlockIdx = idx
-                      blockCursor = (idx + 1) % texts.size
-                      Toast.makeText(context, "Block ${idx + 1}/${texts.size}", Toast.LENGTH_SHORT).show()
-                      playChunks(VoicePrep.chunk(listOf(texts[idx])))
-                  } else {
-                      playingBlockIdx = -1
-                      playChunks(VoicePrep.chunk(texts))
+                  val clean = rawText
+                      .replace("➜", " ")
+                      .replace("•", " ")
+                      .replace("**", "")
+                      .replace(Regex("[\\t ]+"), " ")
+                      .replace(Regex("\\n{2,}"), "\n")
+                      .trim()
+                  if (clean.isEmpty()) {
+                      Toast.makeText(context, "No readable text found", Toast.LENGTH_SHORT).show()
+                      return
                   }
-              }
 
-              private fun playChunks(chunks: List<String>) {
-                  if (chunks.isEmpty()) return
+                  stateCallback = onStateChanged
+                  currentPlayId = playId
+                  onStateChanged?.invoke(playId)
+
+                  val langCode = detectLangCode(clean)
                   val prefs = context.getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                  val voiceEngineIdx = prefs.getInt("voice_engine_idx", 0) // 0 = AI Teacher, 1 = Offline Free
                   val keys = ApiKeyManager.getKeys(context)
-                  val useAi = prefs.getInt("voice_engine_idx", 0) == 0 && keys.isNotEmpty()
-                  if (useAi) Toast.makeText(context, "🔊 Preparing teacher voice...", Toast.LENGTH_SHORT).show()
 
-                  activeJob = scope.launch {
-                      var pending: Deferred<File?>? =
-                          if (useAi) async(Dispatchers.IO) { fetchGeminiTeacherAudio(chunks[0], keys, 0) } else null
-                      var fallbackToasted = false
-                      for (i in chunks.indices) {
-                          val file: File? = try { pending?.await() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
-                          pending = if (useAi && i + 1 < chunks.size) {
-                              async(Dispatchers.IO) { fetchGeminiTeacherAudio(chunks[i + 1], keys, (i + 1) % 2) }
-                          } else null
-                          if (file != null && file.exists()) {
-                              playFileAndWait(file)
+                  if (voiceEngineIdx == 0 && keys.isNotEmpty()) {
+                      Toast.makeText(context, "Preparing voice...", Toast.LENGTH_SHORT).show()
+                      activeJob = scope.launch {
+                          val audioFile = withContext(Dispatchers.IO) {
+                              fetchGeminiTeacherAudio(clean.take(2200), keys, langCode)
+                          }
+                          if (!isActive || currentPlayId != playId) return@launch
+                          if (audioFile != null && audioFile.exists()) {
+                              playAudioFile(audioFile, playId)
                           } else {
-                              if (useAi && !fallbackToasted) {
-                                  Toast.makeText(context, "Using offline voice fallback...", Toast.LENGTH_SHORT).show()
-                                  fallbackToasted = true
-                              }
-                              speakOfflineAndWait(chunks[i])
+                              Toast.makeText(context, "Using offline voice fallback...", Toast.LENGTH_SHORT).show()
+                              speakOffline(clean, langCode, playId)
                           }
                       }
+                  } else {
+                      speakOffline(clean, langCode, playId)
                   }
               }
 
-              private suspend fun speakOfflineAndWait(text: String) {
-                  val tts = androidTts
-                  if (!ttsReady || tts == null) {
+              private fun detectLangCode(text: String): String {
+                  val hasArabicScript = text.any { it in '\u0600'..'\u06FF' || it in '\u0750'..'\u077F' || it in '\u08A0'..'\u08FF' }
+                  if (hasArabicScript) {
+                      val urduSpecific = charArrayOf('پ', 'چ', 'ژ', 'گ', 'ٹ', 'ڈ', 'ڑ', 'ں', 'ے', 'ہ', 'ھ', 'ی', 'ک', '۔')
+                      return if (text.any { it in urduSpecific }) "ur" else "ar"
+                  }
+                  if (text.any { it in '\u0980'..'\u09FF' }) return "bn"
+                  return "en"
+              }
+
+              private fun speakOffline(clean: String, langCode: String, playId: String) {
+                  if (!ttsReady || androidTts == null) {
+                      currentPlayId = null
+                      stateCallback?.invoke(null)
                       Toast.makeText(context, "Offline voice initializing...", Toast.LENGTH_SHORT).show()
                       return
                   }
-                  val lang = VoicePrep.languageName(text)
-                  var locale = when (lang) {
-                      "Urdu" -> Locale("ur", "PK")
-                      "Arabic" -> Locale("ar", "SA")
-                      "Bengali" -> Locale("bn", "BD")
+                  val locale = when (langCode) {
+                      "ur" -> Locale("ur", "PK")
+                      "ar" -> Locale("ar", "SA")
+                      "bn" -> Locale("bn", "BD")
                       else -> Locale.US
                   }
-                  var res = tts.setLanguage(locale)
-                  if ((res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) && lang == "Urdu") {
-                      locale = Locale("ar", "SA")
-                      res = tts.setLanguage(locale)
-                  }
-                  tts.setSpeechRate(0.95f)
-                  tts.setPitch(0.82f)
+                  androidTts?.language = locale
+                  var malePicked = false
                   try {
-                      val maleVoice = tts.voices?.firstOrNull { v ->
-                          v.locale.language == locale.language && v.name.contains("male", true) && !v.name.contains("female", true)
+                      val voices = androidTts?.voices
+                      if (voices != null) {
+                          val matching = voices.filter { v ->
+                              !v.isNetworkConnectionRequired &&
+                                  v.locale.language.equals(locale.language, ignoreCase = true)
+                          }
+                          val maleVoice = matching.firstOrNull { v ->
+                              val n = v.name.lowercase()
+                              n.contains("male") && !n.contains("female")
+                          } ?: matching.firstOrNull { v ->
+                              val n = v.name.lowercase()
+                              n.contains("-b-") || n.contains("-d-") || n.contains("m0") || n.contains("man")
+                          }
+                          if (maleVoice != null) {
+                              androidTts?.voice = maleVoice
+                              malePicked = true
+                          }
                       }
-                      if (maleVoice != null) tts.voice = maleVoice
                   } catch (_: Exception) {}
-                  val done = CompletableDeferred<Unit>()
-                  ttsDone = done
-                  tts.speak(text.take(3800), TextToSpeech.QUEUE_FLUSH, null, "mutarzim_tts")
-                  try {
-                      withTimeoutOrNull(120_000L) { done.await() }
-                  } catch (e: CancellationException) {
-                      try { tts.stop() } catch (_: Exception) {}
-                      throw e
-                  }
+                  androidTts?.setPitch(if (malePicked) 0.98f else 0.85f)
+                  androidTts?.setSpeechRate(0.96f)
+                  androidTts?.speak(clean.take(3800), TextToSpeech.QUEUE_FLUSH, null, playId)
               }
 
-              private suspend fun playFileAndWait(file: File) = suspendCancellableCoroutine<Unit> { cont ->
+              private fun playAudioFile(file: File, playId: String) {
                   try {
                       try { mediaPlayer?.release() } catch (_: Exception) {}
-                      val mp = MediaPlayer()
+                      val mp = MediaPlayer().apply {
+                          setAudioAttributes(
+                              AudioAttributes.Builder()
+                                  .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                  .setUsage(AudioAttributes.USAGE_MEDIA)
+                                  .build()
+                          )
+                          setDataSource(file.absolutePath)
+                          setOnCompletionListener {
+                              try { it.release() } catch (_: Exception) {}
+                              if (mediaPlayer == it) mediaPlayer = null
+                              if (currentPlayId == playId) {
+                                  currentPlayId = null
+                                  stateCallback?.invoke(null)
+                              }
+                          }
+                          setOnErrorListener { player, _, _ ->
+                              try { player.release() } catch (_: Exception) {}
+                              if (mediaPlayer == player) mediaPlayer = null
+                              if (currentPlayId == playId) {
+                                  currentPlayId = null
+                                  stateCallback?.invoke(null)
+                              }
+                              true
+                          }
+                          prepare()
+                          start()
+                      }
                       mediaPlayer = mp
-                      mp.setAudioAttributes(
-                          AudioAttributes.Builder()
-                              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                              .setUsage(AudioAttributes.USAGE_MEDIA)
-                              .build()
-                      )
-                      mp.setDataSource(file.absolutePath)
-                      mp.setOnCompletionListener {
-                          try { it.release() } catch (_: Exception) {}
-                          if (mediaPlayer == it) mediaPlayer = null
-                          if (cont.isActive) cont.resume(Unit)
-                      }
-                      mp.setOnErrorListener { player, _, _ ->
-                          try { player.release() } catch (_: Exception) {}
-                          if (mediaPlayer == player) mediaPlayer = null
-                          if (cont.isActive) cont.resume(Unit)
-                          true
-                      }
-                      cont.invokeOnCancellation {
-                          try { mp.stop() } catch (_: Exception) {}
-                          try { mp.release() } catch (_: Exception) {}
-                      }
-                      mp.prepare()
-                      mp.start()
                   } catch (_: Exception) {
                       mediaPlayer = null
-                      if (cont.isActive) cont.resume(Unit)
+                      currentPlayId = null
+                      stateCallback?.invoke(null)
                   }
               }
 
-              private fun fetchGeminiTeacherAudio(text: String, keys: List<String>, slot: Int): File? {
+              private fun fetchGeminiTeacherAudio(text: String, keys: List<String>, langCode: String): File? {
+                  val cacheKey = "mutarzim_male_${langCode}_${text.hashCode()}"
+                  val cachedWav = File(context.cacheDir, "$cacheKey.wav")
+                  if (cachedWav.exists() && cachedWav.length() > 100) return cachedWav
+                  val cachedMp3 = File(context.cacheDir, "$cacheKey.mp3")
+                  if (cachedMp3.exists() && cachedMp3.length() > 100) return cachedMp3
+
                   val startIdx = ApiKeyManager.getActiveKeyIndex(context)
                   val ttsModel = "gemini-2.5-flash-preview-tts"
-                  val lang = VoicePrep.languageName(text)
-                  val prompt = "Read the following $lang text aloud in a deep, calm, warm adult MALE voice, clearly and naturally like a patient male language teacher, with correct native pronunciation and natural pauses. Read ONLY the given text. Do not translate and do not add anything:\n\n$text"
+                  val langInstruction = when (langCode) {
+                      "ur" -> "Read ONLY the following Urdu text clearly, warmly, and naturally in a calm male teacher voice with authentic Urdu pronunciation and natural pauses. Do not add any extra words:"
+                      "ar" -> "Read ONLY the following Arabic text clearly, warmly, and naturally in a calm male teacher voice with authentic Arabic pronunciation and natural pauses. Do not add any extra words:"
+                      "bn" -> "Read ONLY the following Bengali text clearly, warmly, and naturally in a calm male teacher voice. Do not add any extra words:"
+                      else -> "Read the following clearly, warmly, and naturally in a calm male language teacher voice with proper pronunciation and pauses:"
+                  }
+                  val prompt = "$langInstruction\n\n$text"
 
-                  val maxTries = minOf(keys.size, 2)
+                  val maxTries = minOf(keys.size, 3)
                   for (offset in 0 until maxTries) {
                       val idx = (startIdx + offset) % keys.size
                       val apiKey = keys[idx]
@@ -1223,10 +1103,10 @@ jobs:
                                           wrapPcmAsWav(rawBytes, rate, 1, 16)
                                       } else rawBytes
                                       val ext = if (mime.contains("mp3", true) || mime.contains("mpeg", true)) "mp3" else "wav"
-                                      File(context.cacheDir, "mutarzim_teacher_tts_$slot.wav").delete()
-                                      File(context.cacheDir, "mutarzim_teacher_tts_$slot.mp3").delete()
-                                      val outFile = File(context.cacheDir, "mutarzim_teacher_tts_$slot.$ext")
+                                      val outFile = File(context.cacheDir, "$cacheKey.$ext")
+                                      if (outFile.exists()) outFile.delete()
                                       FileOutputStream(outFile).use { it.write(outBytes) }
+                                      trimAudioCache()
                                       return outFile
                                   }
                               }
@@ -1234,6 +1114,15 @@ jobs:
                       } catch (_: Exception) {}
                   }
                   return null
+              }
+
+              private fun trimAudioCache() {
+                  try {
+                      val files = context.cacheDir.listFiles { f -> f.name.startsWith("mutarzim_male_") } ?: return
+                      if (files.size > 25) {
+                          files.sortedBy { it.lastModified() }.take(files.size - 25).forEach { it.delete() }
+                      }
+                  } catch (_: Exception) {}
               }
 
               private fun wrapPcmAsWav(pcm: ByteArray, sampleRate: Int, channels: Int, bitsPerSample: Int): ByteArray {
@@ -1279,15 +1168,9 @@ jobs:
 
           import android.content.Context
           import okhttp3.MediaType.Companion.toMediaType
-          import okhttp3.Call
-          import okhttp3.Callback
-          import okhttp3.ConnectionPool
           import okhttp3.OkHttpClient
           import okhttp3.Request
           import okhttp3.RequestBody.Companion.toRequestBody
-          import okhttp3.Response
-          import java.io.IOException
-          import java.util.concurrent.TimeUnit
           import org.json.JSONArray
           import org.json.JSONObject
           import java.text.SimpleDateFormat
@@ -1416,7 +1299,7 @@ jobs:
                       val until = System.currentTimeMillis() + coolMs
                       if (model == MODEL_FAST) obj.put("cool_fast", until) else obj.put("cool_qual", until)
                   } else if ((httpCode == 400 || httpCode == 401 || httpCode == 403) &&
-                      (lower.contains("api key") || lower.contains("api_key") || lower.contains("permission"))) {
+                      (lower.contains("api key") || lower.contains("invalid") || lower.contains("permission"))) {
                       obj.put("invalid", true)
                   }
                   stats.put(id, obj)
@@ -1431,8 +1314,6 @@ jobs:
                   val coolUntil = if (model == MODEL_FAST) obj.optLong("cool_fast", 0L) else obj.optLong("cool_qual", 0L)
                   return coolUntil <= System.currentTimeMillis()
               }
-
-              @Volatile private var thinkingCfgOk = true
 
               fun callGemini(
                   context: Context, httpClient: OkHttpClient, sysPrompt: String?, userText: String,
@@ -1462,89 +1343,42 @@ jobs:
                               val available = isKeyModelAvailable(context, apiKey, model)
                               if ((pass == 0 && !available) || (pass == 1 && available)) continue
                               attempts++
-                              var redo: Boolean
-                              do {
-                                  redo = false
-                                  try {
-                                      val parts = JSONArray().apply {
-                                          put(JSONObject().put("text", userText))
-                                          if (inlineMimeType != null && inlineBase64Data != null) {
-                                              put(JSONObject().put("inline_data", JSONObject().apply {
-                                                  put("mime_type", inlineMimeType); put("data", inlineBase64Data)
-                                              }))
-                                          }
+                              try {
+                                  val parts = JSONArray().apply {
+                                      put(JSONObject().put("text", userText))
+                                      if (inlineMimeType != null && inlineBase64Data != null) {
+                                          put(JSONObject().put("inline_data", JSONObject().apply {
+                                              put("mime_type", inlineMimeType); put("data", inlineBase64Data)
+                                          }))
                                       }
-                                      val requestJson = JSONObject().apply {
-                                          if (!sysPrompt.isNullOrBlank()) put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sysPrompt))))
-                                          put("contents", JSONArray().put(JSONObject().put("parts", parts)))
-                                          put("generationConfig", JSONObject().apply {
-                                              put("temperature", temperature)
-                                              put("maxOutputTokens", maxOutputTokens)
-                                              // Speed: no hidden "thinking" delay for translation / dictation.
-                                              if (thinkingCfgOk) put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
-                                          })
+                                  }
+                                  val requestJson = JSONObject().apply {
+                                      if (!sysPrompt.isNullOrBlank()) put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sysPrompt))))
+                                      put("contents", JSONArray().put(JSONObject().put("parts", parts)))
+                                      put("generationConfig", JSONObject().apply { put("temperature", temperature); put("maxOutputTokens", maxOutputTokens) })
+                                  }
+                                  val req = Request.Builder()
+                                      .url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey")
+                                      .post(requestJson.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                                      .build()
+                                  httpClient.newCall(req).execute().use { resp ->
+                                      val respStr = resp.body?.string() ?: ""
+                                      if (resp.isSuccessful) {
+                                          val out = JSONObject(respStr).getJSONArray("candidates").getJSONObject(0)
+                                              .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text").trim()
+                                          recordSuccess(context, apiKey, idx, model)
+                                          return GeminiResult(out, "", idx, model)
+                                      } else {
+                                          lastErr = try { JSONObject(respStr).getJSONObject("error").getString("message") } catch (_: Exception) { "HTTP ${resp.code}" }
+                                          recordFailure(context, apiKey, model, resp.code, lastErr)
+                                          if (resp.code == 429 && keys.size > 1) setActiveKeyIndex(context, (idx + 1) % keys.size)
                                       }
-                                      val req = Request.Builder()
-                                          .url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey")
-                                          .post(requestJson.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-                                          .build()
-                                      httpClient.newCall(req).execute().use { resp ->
-                                          val respStr = resp.body?.string() ?: ""
-                                          if (resp.isSuccessful) {
-                                              val partsArr = JSONObject(respStr).getJSONArray("candidates").getJSONObject(0)
-                                                  .getJSONObject("content").getJSONArray("parts")
-                                              val sb = StringBuilder()
-                                              for (pi in 0 until partsArr.length()) sb.append(partsArr.getJSONObject(pi).optString("text", ""))
-                                              val out = sb.toString().trim()
-                                              if (out.isEmpty()) throw Exception("Empty response")
-                                              recordSuccess(context, apiKey, idx, model)
-                                              return GeminiResult(out, "", idx, model)
-                                          } else {
-                                              lastErr = try { JSONObject(respStr).getJSONObject("error").getString("message") } catch (_: Exception) { "HTTP ${resp.code}" }
-                                              if (resp.code == 400 && thinkingCfgOk) {
-                                                  // This model does not accept the thinking option: switch it off once and retry at once.
-                                                  thinkingCfgOk = false; redo = true
-                                              } else {
-                                                  recordFailure(context, apiKey, model, resp.code, lastErr)
-                                                  if (resp.code == 429 && keys.size > 1) setActiveKeyIndex(context, (idx + 1) % keys.size)
-                                              }
-                                          }
-                                      }
-                                  } catch (e: Exception) { lastErr = e.localizedMessage ?: "Network timeout" }
-                              } while (redo)
+                                  }
+                              } catch (e: Exception) { lastErr = e.localizedMessage ?: "Network timeout" }
                           }
                       }
                   }
                   return GeminiResult(null, lastErr)
-              }
-          }
-
-          /** Shared HTTP clients (one connection pool) so TLS/HTTP2 connections stay warm and requests start instantly. */
-          object NetClients {
-              private val base: OkHttpClient = OkHttpClient.Builder()
-                  .connectionPool(ConnectionPool(8, 10, TimeUnit.MINUTES))
-                  .retryOnConnectionFailure(true)
-                  .build()
-              val normal: OkHttpClient = base.newBuilder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS).build()
-              val fast: OkHttpClient = base.newBuilder().connectTimeout(4, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).callTimeout(14, TimeUnit.SECONDS).build()
-              val instant: OkHttpClient = base.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(4, TimeUnit.SECONDS).callTimeout(5, TimeUnit.SECONDS).build()
-              val tts: OkHttpClient = base.newBuilder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).callTimeout(28, TimeUnit.SECONDS).build()
-
-              @Volatile private var lastWarm = 0L
-
-              /** Opens the network connections in the background before the first real request (saves the handshake time). */
-              fun warmUp() {
-                  val now = System.currentTimeMillis()
-                  if (now - lastWarm < 45_000L) return
-                  lastWarm = now
-                  for (url in listOf("https://generativelanguage.googleapis.com/", "https://translate.googleapis.com/")) {
-                      try {
-                          fast.newCall(Request.Builder().url(url).head().build()).enqueue(object : Callback {
-                              override fun onFailure(call: Call, e: IOException) {}
-                              override fun onResponse(call: Call, response: Response) { response.close() }
-                          })
-                      } catch (_: Exception) {}
-                  }
               }
           }
           EOF
@@ -1673,81 +1507,31 @@ jobs:
           cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/GoogleInputHelper.kt
           package com.aimutarzim.translator
 
-          import kotlinx.coroutines.suspendCancellableCoroutine
-          import okhttp3.Call
-          import okhttp3.Callback
           import okhttp3.OkHttpClient
           import okhttp3.Request
-          import okhttp3.Response
           import org.json.JSONArray
-          import java.io.IOException
           import java.net.URLEncoder
           import java.util.concurrent.TimeUnit
-          import kotlin.coroutines.resume
 
           object GoogleInputHelper {
-              private val fastClient: OkHttpClient = OkHttpClient.Builder()
-                  .connectTimeout(1500, TimeUnit.MILLISECONDS)
-                  .readTimeout(1500, TimeUnit.MILLISECONDS)
-                  .callTimeout(2500, TimeUnit.MILLISECONDS)
-                  .build()
-
-              private val cache = object : LinkedHashMap<String, List<String>>(256, 0.75f, true) {
-                  override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<String>>?): Boolean = size > 500
-              }
-
-              private fun keyOf(word: String, isBangla: Boolean) = (if (isBangla) "b|" else "e|") + word.lowercase()
-
-              @Synchronized fun cached(word: String, isBangla: Boolean): List<String>? = cache[keyOf(word, isBangla)]
-              @Synchronized private fun remember(word: String, isBangla: Boolean, list: List<String>) { if (list.isNotEmpty()) cache[keyOf(word, isBangla)] = list }
-
-              private fun buildRequest(word: String, isBangla: Boolean, limit: Int): Request {
-                  val itc = if (isBangla) "bn-t-i0-und" else "en-t-i0-und"
-                  val url = "https://inputtools.google.com/request?text=${URLEncoder.encode(word, "UTF-8")}&itc=$itc&num=$limit&cp=0&cs=1&ie=utf-8&oe=utf-8&app=demopage"
-                  return Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").build()
-              }
-
-              private fun parseBody(body: String?): List<String> {
-                  if (body.isNullOrEmpty()) return emptyList()
-                  val root = JSONArray(body)
-                  if (root.optString(0) != "SUCCESS") return emptyList()
-                  val candidates = root.optJSONArray(1)?.optJSONArray(0)?.optJSONArray(1) ?: return emptyList()
-                  val result = mutableListOf<String>()
-                  for (i in 0 until candidates.length()) {
-                      val item = candidates.optString(i, "").trim()
-                      if (item.isNotEmpty() && item !in result) result.add(item)
-                  }
-                  return result
-              }
-
-              /** Cancellable: when the next key is typed the old request is aborted at once (no pile-up, no lag). */
-              suspend fun fetchSuggestionsAsync(word: String, isBangla: Boolean, limit: Int = 5): List<String> {
-                  if (word.length < 2) return emptyList()
-                  cached(word, isBangla)?.let { return it }
-                  return suspendCancellableCoroutine { cont ->
-                      val call = try { fastClient.newCall(buildRequest(word, isBangla, limit)) } catch (_: Exception) { null }
-                      if (call == null) { cont.resume(emptyList()); return@suspendCancellableCoroutine }
-                      cont.invokeOnCancellation { try { call.cancel() } catch (_: Exception) {} }
-                      call.enqueue(object : Callback {
-                          override fun onFailure(call: Call, e: IOException) { if (cont.isActive) cont.resume(emptyList()) }
-                          override fun onResponse(call: Call, response: Response) {
-                              val result = try { response.use { parseBody(it.body?.string()) } } catch (_: Exception) { emptyList() }
-                              remember(word, isBangla, result)
-                              if (cont.isActive) cont.resume(result)
-                          }
-                      })
-                  }
-              }
+              private val fastClient = OkHttpClient.Builder().connectTimeout(2, TimeUnit.SECONDS).readTimeout(2, TimeUnit.SECONDS).build()
 
               fun fetchSuggestions(word: String, isBangla: Boolean, limit: Int = 5): List<String> {
                   if (word.length < 2) return emptyList()
-                  cached(word, isBangla)?.let { return it }
                   return try {
-                      fastClient.newCall(buildRequest(word, isBangla, limit)).execute().use { resp ->
+                      val itc = if (isBangla) "bn-t-i0-und" else "en-t-i0-und"
+                      val url = "https://inputtools.google.com/request?text=${URLEncoder.encode(word, "UTF-8")}&itc=$itc&num=$limit&cp=0&cs=1&ie=utf-8&oe=utf-8&app=demopage"
+                      fastClient.newCall(Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").build()).execute().use { resp ->
                           if (!resp.isSuccessful) return emptyList()
-                          val r = parseBody(resp.body?.string())
-                          remember(word, isBangla, r)
-                          r
+                          val root = JSONArray(resp.body?.string() ?: return emptyList())
+                          if (root.optString(0) != "SUCCESS") return emptyList()
+                          val candidates = root.optJSONArray(1)?.optJSONArray(0)?.optJSONArray(1) ?: return emptyList()
+                          val result = mutableListOf<String>()
+                          for (i in 0 until candidates.length()) {
+                              val item = candidates.optString(i, "").trim()
+                              if (item.isNotEmpty() && item !in result) result.add(item)
+                          }
+                          result
                       }
                   } catch (_: Exception) { emptyList() }
               }
@@ -1769,21 +1553,13 @@ jobs:
           object PersonalDictionaryManager {
               private const val PREF_NAME = "ai_mutarzim_prefs"
               private const val KEY_DICT_JSON = "personal_dict_json"
-              private const val KEY_DICT_VER = "personal_dict_ver"
               private var cachedMap: MutableMap<String, String>? = null
-              private var cachedIndex: java.util.TreeMap<String, String>? = null
-              private var cachedVer = -1L
 
-              /** Kept for compatibility. The cache is refreshed automatically when the dictionary changes. */
-              @Synchronized fun invalidateCache() { cachedMap = null; cachedIndex = null }
+              fun invalidateCache() { cachedMap = null }
 
-              @Synchronized
               fun getDictionary(context: Context): Map<String, String> {
-                  val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-                  val ver = prefs.getLong(KEY_DICT_VER, 0L)
-                  val hit = cachedMap
-                  if (hit != null && ver == cachedVer) return hit
-                  val raw = prefs.getString(KEY_DICT_JSON, "{}") ?: "{}"
+                  cachedMap?.let { return it }
+                  val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString(KEY_DICT_JSON, "{}") ?: "{}"
                   val map = mutableMapOf<String, String>()
                   try {
                       val json = JSONObject(raw)
@@ -1793,29 +1569,15 @@ jobs:
                           if (k.isNotEmpty() && v.isNotEmpty()) map[k.lowercase()] = v
                       }
                   } catch (_: Exception) {}
-                  cachedMap = map; cachedVer = ver; cachedIndex = null
-                  return map
+                  cachedMap = map; return map
               }
 
-              @Synchronized
-              private fun getIndex(dict: Map<String, String>): java.util.TreeMap<String, String> {
-                  cachedIndex?.let { return it }
-                  val t = java.util.TreeMap<String, String>()
-                  t.putAll(dict)
-                  cachedIndex = t
-                  return t
-              }
-
-              @Synchronized
               private fun persist(context: Context, map: MutableMap<String, String>) {
                   val json = JSONObject()
                   for ((k, v) in map) json.put(k, v)
-                  val ver = System.currentTimeMillis()
-                  context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
-                      .putString(KEY_DICT_JSON, json.toString()).putLong(KEY_DICT_VER, ver).apply()
-                  cachedMap = map; cachedVer = ver; cachedIndex = null
+                  context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit().putString(KEY_DICT_JSON, json.toString()).apply()
+                  cachedMap = map
               }
-
 
               fun getAllSorted(context: Context): List<Pair<String, String>> = getDictionary(context).entries.sortedBy { it.key }.map { it.key to it.value }
 
@@ -1823,10 +1585,9 @@ jobs:
                   if (prefix.isEmpty()) return emptyList()
                   val lower = prefix.lowercase(); val dict = getDictionary(context); val out = mutableListOf<String>()
                   dict[lower]?.let { out.add(it) }
-                  if (lower.length >= 2 && dict.isNotEmpty()) {
-                      val index = getIndex(dict)
-                      for ((k, v) in index.subMap(lower, true, lower + '\uffff', true)) {
-                          if (k != lower && v !in out) { out.add(v); if (out.size >= limit) break }
+                  if (lower.length >= 2) {
+                      for ((k, v) in dict) {
+                          if (k != lower && k.startsWith(lower) && v !in out) { out.add(v); if (out.size >= limit) break }
                       }
                   }
                   return out
@@ -2051,6 +1812,7 @@ jobs:
           import android.text.Editable
           import android.text.TextWatcher
           import android.view.Gravity
+          import android.view.View
           import android.view.inputmethod.InputMethodManager
           import android.widget.*
           import androidx.activity.result.contract.ActivityResultContracts
@@ -2074,12 +1836,7 @@ jobs:
               private lateinit var spinnerMode: Spinner
               private lateinit var spinnerModel: Spinner
               private lateinit var spinnerVoiceEngine: Spinner
-              private lateinit var spinnerVoiceContent: Spinner
-              private lateinit var spinnerReadMode: Spinner
-              private lateinit var btnSaveSettings: Button
-              private lateinit var tvSaveStatus: TextView
-              private var settingsDirty = false
-              private var suppressDirty = false
+              private lateinit var spinnerVoiceFilter: Spinner
               private lateinit var tvStatus: TextView
               private lateinit var tvMicStatus: TextView
               private lateinit var tvDictStatus: TextView
@@ -2095,9 +1852,9 @@ jobs:
               private val modes = arrayOf("Study Mode (Sentence + Pronunciation)", "Poetic & Literary", "Natural & Fast", "Basic Fast")
               private val modelOptions = arrayOf("Fast & High Limit (500/day per key)", "Deep Book Quality (20/day per key)")
               private val voiceEngineOptions = arrayOf("AI Natural Teacher Voice (Auto-Fallback)", "Offline Instant Voice (Free Unlimited)")
-              private val voiceContentOptions = arrayOf("Urdu/Arabic voice only (no Bangla)", "Translation voice only (Bangla etc.)", "Everything (original + translation)")
-              private val readModeOptions = arrayOf("Whole text (continuous)", "Block by block (tap 🔊 for next block)")
+              private val voiceFilterOptions = arrayOf("Urdu / Arabic Only (No Bangla)", "Translation Only", "Both (Original + Translation)")
 
+              private var spinnersReady = false
               private val mainScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
               private val httpClient = OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
 
@@ -2131,8 +1888,7 @@ jobs:
                   etApiKey = findViewById(R.id.etApiKey); spinnerLang = findViewById(R.id.spinnerLang)
                   spinnerMode = findViewById(R.id.spinnerMode); spinnerModel = findViewById(R.id.spinnerModel)
                   spinnerVoiceEngine = findViewById(R.id.spinnerVoiceEngine)
-                  spinnerVoiceContent = findViewById(R.id.spinnerVoiceContent); spinnerReadMode = findViewById(R.id.spinnerReadMode)
-                  btnSaveSettings = findViewById(R.id.btnSaveSettings); tvSaveStatus = findViewById(R.id.tvSaveStatus)
+                  spinnerVoiceFilter = findViewById(R.id.spinnerVoiceFilter)
                   tvStatus = findViewById(R.id.tvStatus); tvMicStatus = findViewById(R.id.tvMicStatus)
                   tvDictStatus = findViewById(R.id.tvDictStatus); tvVersion = findViewById(R.id.tvVersion)
                   tvUpdateStatus = findViewById(R.id.tvUpdateStatus); tvApiSummary = findViewById(R.id.tvApiSummary)
@@ -2144,8 +1900,7 @@ jobs:
                   spinnerMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modes)
                   spinnerModel.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modelOptions)
                   spinnerVoiceEngine.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, voiceEngineOptions)
-                  spinnerVoiceContent.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, voiceContentOptions)
-                  spinnerReadMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, readModeOptions)
+                  spinnerVoiceFilter.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, voiceFilterOptions)
 
                   val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
                   etApiKey.setText(prefs.getString("api_key", ""))
@@ -2153,39 +1908,44 @@ jobs:
                   spinnerMode.setSelection(prefs.getInt("mode_idx", 0).coerceIn(0, modes.lastIndex))
                   spinnerModel.setSelection(prefs.getInt("model_pref_idx", 0).coerceIn(0, modelOptions.lastIndex))
                   spinnerVoiceEngine.setSelection(prefs.getInt("voice_engine_idx", 0).coerceIn(0, voiceEngineOptions.lastIndex))
-                  spinnerVoiceContent.setSelection(prefs.getInt("voice_content_idx", 0).coerceIn(0, voiceContentOptions.lastIndex))
-                  spinnerReadMode.setSelection(prefs.getInt("read_mode_idx", 0).coerceIn(0, readModeOptions.lastIndex))
-                  
-                  fun savePrefs() {
+                  spinnerVoiceFilter.setSelection(prefs.getInt("voice_filter_idx", 0).coerceIn(0, voiceFilterOptions.lastIndex))
+
+                  fun savePrefs(strictSync: Boolean = false) {
                       val newKeysText = etApiKey.text.toString().trim()
                       val keyCount = newKeysText.split("\n", ",", " ").map { it.trim() }.filter { it.isNotEmpty() }.size
                       val safeIdx = if (keyCount > 0) prefs.getInt("active_key_idx", 0).coerceIn(0, keyCount - 1) else 0
-                      prefs.edit().putString("api_key", newKeysText)
+                      val editor = prefs.edit().putString("api_key", newKeysText)
                           .putInt("lang_idx", spinnerLang.selectedItemPosition)
                           .putString("target_lang", spinnerLang.selectedItem.toString())
                           .putInt("mode_idx", spinnerMode.selectedItemPosition)
                           .putInt("model_pref_idx", spinnerModel.selectedItemPosition)
                           .putInt("voice_engine_idx", spinnerVoiceEngine.selectedItemPosition)
-                              .putInt("voice_content_idx", spinnerVoiceContent.selectedItemPosition)
-                              .putInt("read_mode_idx", spinnerReadMode.selectedItemPosition)
-                          .putInt("active_key_idx", safeIdx).apply()
+                          .putInt("voice_filter_idx", spinnerVoiceFilter.selectedItemPosition)
+                          .putInt("active_key_idx", safeIdx)
+                      if (strictSync) editor.commit() else editor.apply()
+                      MutarzimAccessibilityService.instance?.reloadConfigOnly()
                       renderApiDashboard()
-                      markSaved()
                   }
 
-                  trackSpinner(spinnerLang, "lang_idx", 0); trackSpinner(spinnerMode, "mode_idx", 0); trackSpinner(spinnerModel, "model_pref_idx", 0)
-                  trackSpinner(spinnerVoiceEngine, "voice_engine_idx", 0); trackSpinner(spinnerVoiceContent, "voice_content_idx", 0); trackSpinner(spinnerReadMode, "read_mode_idx", 0)
-                  etApiKey.addTextChangedListener(object : TextWatcher {
-                      override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                      override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                          if (!suppressDirty && (s?.toString() ?: "").trim() != (prefs.getString("api_key", "") ?: "").trim()) markDirty()
+                  val autoSaveSpinnerListener = object : AdapterView.OnItemSelectedListener {
+                      override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                          if (spinnersReady) savePrefs(strictSync = false)
                       }
-                      override fun afterTextChanged(s: Editable?) {}
-                  })
+                      override fun onNothingSelected(parent: AdapterView<*>?) {}
+                  }
+                  spinnerLang.onItemSelectedListener = autoSaveSpinnerListener
+                  spinnerMode.onItemSelectedListener = autoSaveSpinnerListener
+                  spinnerModel.onItemSelectedListener = autoSaveSpinnerListener
+                  spinnerVoiceEngine.onItemSelectedListener = autoSaveSpinnerListener
+                  spinnerVoiceFilter.onItemSelectedListener = autoSaveSpinnerListener
+                  spinnerVoiceFilter.post { spinnersReady = true }
+
+                  val btnSaveSettings = findViewById<Button>(R.id.btnSaveSettings)
                   btnSaveSettings.setOnClickListener {
-                      savePrefs()
-                      MutarzimAccessibilityService.instance?.reloadPrefsOnly()
-                      Toast.makeText(this, "✔ Settings saved and active", Toast.LENGTH_LONG).show()
+                      savePrefs(strictSync = true)
+                      btnSaveSettings.text = "✓ Settings Saved"
+                      Toast.makeText(this, "Settings saved & applied strictly!", Toast.LENGTH_SHORT).show()
+                      btnSaveSettings.postDelayed({ btnSaveSettings.text = "Save Settings" }, 1600L)
                   }
 
                   findViewById<TextView>(R.id.btnRefreshApi).setOnClickListener { savePrefs(); Toast.makeText(this, "API status refreshed", Toast.LENGTH_SHORT).show() }
@@ -2229,43 +1989,6 @@ jobs:
 
                   btnCheckUpdate.setOnClickListener { checkForGitHubUpdate(manual = true) }
                   checkForGitHubUpdate(manual = false)
-              }
-
-              private fun markDirty() {
-                  if (suppressDirty) return
-                  settingsDirty = true
-                  tvSaveStatus.setTextColor(Color.parseColor("#FBBF24"))
-                  tvSaveStatus.text = "● Unsaved changes. Tap Save Settings to apply."
-              }
-
-              private fun markSaved() {
-                  settingsDirty = false
-                  val t = java.text.SimpleDateFormat("hh:mm:ss a", java.util.Locale.US).format(java.util.Date())
-                  tvSaveStatus.setTextColor(Color.parseColor("#4ADE80"))
-                  tvSaveStatus.text = "✔ Saved at $t\n• Translate to: ${spinnerLang.selectedItem}\n• Mode: ${spinnerMode.selectedItem}\n• Quality: ${spinnerModel.selectedItem}\n• Voice engine: ${spinnerVoiceEngine.selectedItem}\n• Hear: ${spinnerVoiceContent.selectedItem}\n• Reading: ${spinnerReadMode.selectedItem}"
-              }
-
-              private fun trackSpinner(sp: Spinner, key: String, def: Int) {
-                  sp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                      override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
-                          val saved = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE).getInt(key, def)
-                          if (!suppressDirty && position != saved) markDirty()
-                      }
-                      override fun onNothingSelected(parent: AdapterView<*>?) {}
-                  }
-              }
-
-              /** The floating panel can change language / voice options. Show the real saved values when coming back. */
-              private fun syncControlsFromPrefs() {
-                  val p = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
-                  suppressDirty = true
-                  try {
-                      val li = languages.indexOf(p.getString("target_lang", languages[0]) ?: languages[0]).let { if (it < 0) 0 else it }
-                      p.edit().putInt("lang_idx", li).apply()
-                      spinnerLang.setSelection(li)
-                      spinnerVoiceContent.setSelection(p.getInt("voice_content_idx", 0).coerceIn(0, voiceContentOptions.lastIndex))
-                      spinnerReadMode.setSelection(p.getInt("read_mode_idx", 0).coerceIn(0, readModeOptions.lastIndex))
-                  } finally { suppressDirty = false }
               }
 
               private fun showSavedWordsFlashcardDialog() {
@@ -2459,7 +2182,7 @@ jobs:
                   b.show()
               }
 
-              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "21.1" } catch (_: Exception) { "21.1" }
+              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "21.0" } catch (_: Exception) { "21.0" }
 
               private fun isNewerVersion(remote: String, local: String): Boolean {
                   val r = remote.removePrefix("v").removePrefix("V").split(".").map { it.toIntOrNull() ?: 0 }
@@ -2532,7 +2255,16 @@ jobs:
                   }
               }
 
-              override fun onResume() { super.onResume(); updateStatusUI(); if (!settingsDirty) syncControlsFromPrefs() }
+              override fun onResume() {
+                  super.onResume()
+                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                  spinnersReady = false
+                  spinnerLang.setSelection(prefs.getInt("lang_idx", 0).coerceIn(0, languages.lastIndex))
+                  spinnerVoiceFilter.setSelection(prefs.getInt("voice_filter_idx", 0).coerceIn(0, voiceFilterOptions.lastIndex))
+                  spinnerVoiceFilter.post { spinnersReady = true }
+                  updateStatusUI()
+              }
+
               override fun onDestroy() { super.onDestroy(); mainScope.cancel() }
 
               private fun updateStatusUI() {
@@ -2567,6 +2299,7 @@ jobs:
           import android.text.InputType
           import android.util.Base64
           import android.view.Gravity
+          import android.view.HapticFeedbackConstants
           import android.view.KeyEvent
           import android.view.MotionEvent
           import android.view.View
@@ -2608,11 +2341,6 @@ jobs:
 
               private val wordBuffer = StringBuilder()
               private var currentSuggestions: List<String> = emptyList()
-              private var lastComposed: String? = null
-              private var lastOwnEditAt = 0L
-              private val chipViews = ArrayList<TextView>(6)
-              private val previewBgPrimary: GradientDrawable by lazy { val d = resources.displayMetrics.density; GradientDrawable().apply { setColor(Color.parseColor("#4F46E5")); cornerRadius = 12 * d; setStroke((1.5f * d).toInt(), Color.parseColor("#38BDF8")) } }
-              private val previewBgSecondary: GradientDrawable by lazy { val d = resources.displayMetrics.density; GradientDrawable().apply { setColor(Color.parseColor("#0284C7")); cornerRadius = 12 * d; setStroke((1.5f * d).toInt(), Color.parseColor("#38BDF8")) } }
               private var suggestionJob: Job? = null
               private var suggestionScrollView: HorizontalScrollView? = null
               private var suggestionChipRow: LinearLayout? = null
@@ -2639,8 +2367,14 @@ jobs:
 
               private var keyPreviewPopup: PopupWindow? = null
               private var keyPreviewText: TextView? = null
+              private var keyPreviewPrimaryBg: GradientDrawable? = null
+              private var keyPreviewSecondaryBg: GradientDrawable? = null
               private val uiHandler = Handler(Looper.getMainLooper())
               private var dismissPreviewRunnable: Runnable? = null
+              private var activeKeyCommitAction: (() -> Unit)? = null
+              private var activeKeyCancelAction: (() -> Unit)? = null
+              private var isCapsLock = false
+              private var lastShiftTapTime = 0L
 
               private val longPressMap = mapOf(
                   "q" to "1","w" to "2","e" to "3","r" to "4","t" to "5","y" to "6","u" to "7","i" to "8","o" to "9","p" to "0",
@@ -2656,12 +2390,11 @@ jobs:
               }
 
               private val imeScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-              private val httpClient = NetClients.normal
+              private val httpClient = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
 
               override fun onCreate() {
                   super.onCreate()
                   clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                  warmUpDictionaryAsync()
                   try { clipboardManager?.addPrimaryClipChangedListener(clipListener) } catch (_: Exception) {}
               }
 
@@ -2793,13 +2526,11 @@ jobs:
                   translateBarRow = trRow; root.addView(trRow)
 
                   val scrollStrip = HorizontalScrollView(this).apply {
-                      isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; visibility = View.INVISIBLE
-                      layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (36 * dp).toInt()).apply { bottomMargin = (5 * dp).toInt() }
+                      isHorizontalScrollBarEnabled = false; visibility = View.GONE
+                      layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (5 * dp).toInt() }
                   }
                   val chipRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                  chipViews.clear(); lastComposed = null
-                  scrollStrip.addView(chipRow, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.MATCH_PARENT))
-                  suggestionScrollView = scrollStrip; suggestionChipRow = chipRow; root.addView(scrollStrip)
+                  scrollStrip.addView(chipRow); suggestionScrollView = scrollStrip; suggestionChipRow = chipRow; root.addView(scrollStrip)
 
                   val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                   keysContainer = grid; root.addView(grid)
@@ -2810,8 +2541,8 @@ jobs:
 
               override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
                   super.onStartInputView(info, restarting)
-                  warmUpDictionaryAsync(); uiHandler.postDelayed({ captureCurrentClipboard() }, 350L)
-                  resetComposingState()
+                  PersonalDictionaryManager.invalidateCache(); captureCurrentClipboard()
+                  suggestionJob?.cancel(); wordBuffer.clear(); currentSuggestions = emptyList(); suggestionScrollView?.visibility = View.GONE
                   val dp = resources.displayMetrics.density
                   val inputClass = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
                   val wantsNumeric = (inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE)
@@ -2823,8 +2554,8 @@ jobs:
 
               override fun onFinishInputView(finishingInput: Boolean) {
                   super.onFinishInputView(finishingInput)
-                  dismissKeyPreviewNow(); resetComposingState()
-                  isTranslateBarVisible = false; translateBarRow?.visibility = View.GONE; isClipboardPage = false
+                  suggestionJob?.cancel(); dismissKeyPreviewNow(); wordBuffer.clear(); currentSuggestions = emptyList()
+                  suggestionScrollView?.visibility = View.GONE; isTranslateBarVisible = false; translateBarRow?.visibility = View.GONE; isClipboardPage = false
               }
 
               private fun liveTranslateInputText(targetLangDesc: String, shortLabel: String) {
@@ -2840,7 +2571,7 @@ jobs:
                   imeScope.launch {
                       val res = withContext(Dispatchers.IO) {
                           val sysPrompt = "You are an instant chat reply translator. Translate the user's message naturally into $targetLangDesc. Keep tone natural for WhatsApp/chat. Output ONLY the translated message ready to send."
-                          ApiKeyManager.callGemini(this@MutarzimVoiceImeService, NetClients.fast, sysPrompt, fullText, forceFastModel = true, temperature = 0.2, maxOutputTokens = 512, maxTotalAttempts = 3)
+                          ApiKeyManager.callGemini(this@MutarzimVoiceImeService, httpClient, sysPrompt, fullText, forceFastModel = true, temperature = 0.2, maxOutputTokens = 512, maxTotalAttempts = 3)
                       }
                       isLiveTranslating = false; btnTranslateToggle?.alpha = 1.0f
                       if (!res.text.isNullOrBlank()) {
@@ -2911,15 +2642,17 @@ jobs:
                   val dp = resources.displayMetrics.density; val parent = rootKeyboardView ?: return
                   dismissPreviewRunnable?.let { uiHandler.removeCallbacks(it) }
                   if (keyPreviewPopup == null) {
+                      keyPreviewPrimaryBg = GradientDrawable().apply { setColor(Color.parseColor("#4F46E5")); cornerRadius = 12 * dp; setStroke((1.5f * dp).toInt(), Color.parseColor("#38BDF8")) }
+                      keyPreviewSecondaryBg = GradientDrawable().apply { setColor(Color.parseColor("#0284C7")); cornerRadius = 12 * dp; setStroke((1.5f * dp).toInt(), Color.parseColor("#FDE047")) }
                       val tv = TextView(this).apply { setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER }
                       keyPreviewText = tv
-                      keyPreviewPopup = PopupWindow(tv, (52 * dp).toInt(), (56 * dp).toInt(), false).apply { isTouchable = false; isClippingEnabled = false; elevation = 18f }
+                      keyPreviewPopup = PopupWindow(tv, (50 * dp).toInt(), (54 * dp).toInt(), false).apply { isTouchable = false; isClippingEnabled = false; elevation = 16f }
                   }
                   val tv = keyPreviewText ?: return
-                  tv.text = label; tv.textSize = if (isSecondary) 28f else 25f; tv.setTextColor(if (isSecondary) Color.parseColor("#FDE047") else Color.WHITE)
-                  tv.background = if (isSecondary) previewBgSecondary else previewBgPrimary
+                  tv.text = label; tv.textSize = if (isSecondary) 26f else 24f; tv.setTextColor(if (isSecondary) Color.parseColor("#FDE047") else Color.WHITE)
+                  tv.background = if (isSecondary) keyPreviewSecondaryBg else keyPreviewPrimaryBg
                   val loc = IntArray(2); anchor.getLocationInWindow(loc)
-                  val popW = (52 * dp).toInt(); val popH = (56 * dp).toInt()
+                  val popW = (50 * dp).toInt(); val popH = (54 * dp).toInt()
                   val x = loc[0] + (anchor.width / 2) - (popW / 2); val y = (loc[1] - popH - (6 * dp).toInt()).coerceAtLeast(0)
                   try { val pop = keyPreviewPopup!!; if (pop.isShowing) pop.update(x, y, popW, popH) else pop.showAtLocation(parent, Gravity.NO_GRAVITY, x, y) } catch (_: Exception) {}
               }
@@ -2934,102 +2667,51 @@ jobs:
                   try { if (keyPreviewPopup?.isShowing == true) keyPreviewPopup?.dismiss() } catch (_: Exception) {}
               }
 
-              private fun warmUpDictionaryAsync() {
-                  imeScope.launch(Dispatchers.IO) {
-                      try { PersonalDictionaryManager.findPrefixMatches(this@MutarzimVoiceImeService, "aa", 1) } catch (_: Exception) {}
-                  }
-                  NetClients.warmUp()
-              }
-
-              private fun clearSuggestionStrip() {
-                  suggestionChipRow?.removeAllViews()
-                  suggestionScrollView?.visibility = View.INVISIBLE
-              }
-
-              private fun resetComposingState() {
-                  suggestionJob?.cancel()
-                  wordBuffer.clear()
-                  currentSuggestions = emptyList()
-                  lastComposed = null
-                  clearSuggestionStrip()
-              }
-
-              /** User tapped somewhere else in the text: forget the old half-typed word so typing stays instant and correct. */
-              override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
-                  super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-                  if (wordBuffer.isEmpty()) return
-                  if (System.currentTimeMillis() - lastOwnEditAt < 180L) return
-                  val outside = candidatesStart < 0 || candidatesEnd < 0 || newSelStart < candidatesStart || newSelStart > candidatesEnd
-                  if (outside) {
-                      currentInputConnection?.finishComposingText()
-                      resetComposingState()
-                  }
-              }
-
               private fun updateSuggestionStrip() {
+                  val scroll = suggestionScrollView ?: return; val row = suggestionChipRow ?: return
                   suggestionJob?.cancel()
-                  if (wordBuffer.isEmpty()) { currentSuggestions = emptyList(); lastComposed = null; clearSuggestionStrip(); return }
+                  if (wordBuffer.isEmpty()) { currentSuggestions = emptyList(); row.removeAllViews(); scroll.visibility = View.GONE; return }
                   val raw = wordBuffer.toString(); val langSnap = selectedLangIdx
-                  if (langSnap != LANG_BL && langSnap != LANG_EN) { clearSuggestionStrip(); return }
-                  val isBn = langSnap == LANG_BL
                   val personal = PersonalDictionaryManager.findPrefixMatches(this, raw, 3)
-                  val cachedG = if (raw.length >= 2) GoogleInputHelper.cached(raw, isBn) else null
-                  fun build(g: List<String>): List<String> =
-                      if (isBn) BanglishConverter.getBanglaSuggestions(raw, personal, g, 6) else BanglishConverter.getEnglishSuggestions(raw, personal, g, 5)
-                  renderSuggestionChips(build(cachedG ?: emptyList()), langSnap, raw)
-                  if (raw.length >= 2 && cachedG == null) {
+                  val instant = when (langSnap) {
+                      LANG_BL -> BanglishConverter.getBanglaSuggestions(raw, personal, emptyList(), 6)
+                      LANG_EN -> BanglishConverter.getEnglishSuggestions(raw, personal, emptyList(), 5)
+                      else -> emptyList()
+                  }
+                  renderSuggestionChips(instant, langSnap, raw)
+                  if ((langSnap == LANG_BL || langSnap == LANG_EN) && raw.length >= 2) {
                       suggestionJob = imeScope.launch {
-                          delay(70L)
-                          val google = GoogleInputHelper.fetchSuggestionsAsync(raw, isBn, 5)
+                          delay(95L)
+                          val google = withContext(Dispatchers.IO) { GoogleInputHelper.fetchSuggestions(raw, langSnap == LANG_BL, 5) }
                           if (wordBuffer.toString() == raw && selectedLangIdx == langSnap && google.isNotEmpty()) {
-                              renderSuggestionChips(build(google), langSnap, raw)
+                              val merged = if (langSnap == LANG_BL) BanglishConverter.getBanglaSuggestions(raw, personal, google, 6) else BanglishConverter.getEnglishSuggestions(raw, personal, google, 5)
+                              renderSuggestionChips(merged, langSnap, raw)
                           }
                       }
                   }
               }
 
-              private fun obtainChip(i: Int, dp: Float): TextView {
-                  while (chipViews.size <= i) {
-                      chipViews.add(TextView(this).apply {
-                          textSize = 14.5f; gravity = Gravity.CENTER
-                          setPadding((12 * dp).toInt(), (5 * dp).toInt(), (12 * dp).toInt(), (5 * dp).toInt())
-                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * dp).toInt() }
-                      })
-                  }
-                  return chipViews[i]
-              }
-
               private fun renderSuggestionChips(suggestions: List<String>, langIdx: Int, raw: String) {
-                  val scroll = suggestionScrollView ?: return; val row = suggestionChipRow ?: return
-                  val dp = resources.displayMetrics.density
-                  currentSuggestions = suggestions
-                  if (suggestions.isEmpty()) { lastComposed = null; clearSuggestionStrip(); return }
-                  val composed: String? = if (langIdx == LANG_BL) suggestions[0] else if (langIdx == LANG_EN) raw else null
-                  if (composed != null && composed != lastComposed) {
-                      lastComposed = composed
-                      lastOwnEditAt = System.currentTimeMillis()
-                      currentInputConnection?.setComposingText(composed, 1)
-                  }
+                  val scroll = suggestionScrollView ?: return; val row = suggestionChipRow ?: return; val dp = resources.displayMetrics.density
+                  currentSuggestions = suggestions; row.removeAllViews()
+                  if (suggestions.isEmpty()) { scroll.visibility = View.GONE; return }
+                  if (langIdx == LANG_BL) currentInputConnection?.setComposingText(suggestions[0], 1) else if (langIdx == LANG_EN) currentInputConnection?.setComposingText(raw, 1)
                   for (i in suggestions.indices) {
                       val cand = suggestions[i]; val primary = (i == 0)
-                      val tv = obtainChip(i, dp)
-                      if (tv.tag != primary) {
-                          tv.tag = primary
-                          tv.setTypeface(null, if (primary) Typeface.BOLD else Typeface.NORMAL)
-                          tv.setTextColor(if (primary) Color.parseColor("#FDE047") else Color.WHITE)
-                          tv.background = GradientDrawable().apply { setColor(Color.parseColor(if (primary) "#312E81" else "#1E293B")); cornerRadius = 10 * dp; if (primary) setStroke((1 * dp).toInt(), Color.parseColor("#38BDF8")) }
-                      }
-                      if (tv.text.toString() != cand) tv.text = cand
-                      tv.setOnClickListener { commitSpecificWord(cand, true) }
-                      if (tv.parent == null) row.addView(tv)
+                      row.addView(TextView(this).apply {
+                          text = cand; textSize = 14.5f; setTypeface(null, if (primary) Typeface.BOLD else Typeface.NORMAL)
+                          setTextColor(if (primary) Color.parseColor("#FDE047") else Color.WHITE); gravity = Gravity.CENTER
+                          setPadding((12 * dp).toInt(), (5 * dp).toInt(), (12 * dp).toInt(), (5 * dp).toInt())
+                          background = GradientDrawable().apply { setColor(Color.parseColor(if (primary) "#312E81" else "#1E293B")); cornerRadius = 10 * dp; if (primary) setStroke((1 * dp).toInt(), Color.parseColor("#38BDF8")) }
+                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * dp).toInt() }
+                          setOnClickListener { commitSpecificWord(cand, true) }
+                      })
                   }
-                  while (row.childCount > suggestions.size) row.removeViewAt(row.childCount - 1)
-                  if (scroll.visibility != View.VISIBLE) scroll.visibility = View.VISIBLE
-                  scroll.scrollTo(0, 0)
+                  scroll.visibility = View.VISIBLE; scroll.scrollTo(0, 0)
               }
 
               private fun commitSpecificWord(chosen: String, addSpace: Boolean) {
-                  resetComposingState()
+                  suggestionJob?.cancel(); wordBuffer.clear(); currentSuggestions = emptyList(); suggestionScrollView?.visibility = View.GONE
                   currentInputConnection?.commitText(if (addSpace) "$chosen " else chosen, 1)
               }
 
@@ -3044,7 +2726,7 @@ jobs:
               private fun performSingleBackspace() {
                   if (wordBuffer.isNotEmpty()) {
                       wordBuffer.deleteCharAt(wordBuffer.length - 1)
-                      if (wordBuffer.isEmpty()) { lastOwnEditAt = System.currentTimeMillis(); currentInputConnection?.setComposingText("", 1); resetComposingState() }
+                      if (wordBuffer.isEmpty()) { suggestionJob?.cancel(); currentInputConnection?.setComposingText("", 1); currentSuggestions = emptyList(); suggestionScrollView?.visibility = View.GONE }
                       else updateSuggestionStrip()
                   } else {
                       val ic = currentInputConnection ?: return
@@ -3115,73 +2797,179 @@ jobs:
 
               @SuppressLint("ClickableViewAccessibility")
               private fun rebuildKeyGrid(dp: Float) {
+                  activeKeyCommitAction = null
+                  activeKeyCancelAction = null
                   val container = keysContainer ?: return
                   container.removeAllViews()
                   if (isClipboardPage) { buildClipboardPanel(container, dp); return }
                   if (isNumpadPage) { buildNumpadGrid(container, dp); return }
 
                   val rows = getKeyRows()
-                  val keyHeight = if (rows.size >= 4) (38 * dp).toInt() else (44 * dp).toInt()
+                  val keyHeight = if (rows.size >= 4) (42 * dp).toInt() else (48 * dp).toInt()
+                  val hPad = (2 * dp).toInt()
+                  val vPad = (2.5f * dp).toInt()
+                  val slopPx = 6f * dp
 
                   for (rowIdx in rows.indices) {
                       val row = rows[rowIdx]; val isLastLetterRow = (rowIdx == rows.lastIndex)
-                      val rowLayout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (5 * dp).toInt() } }
+                      val rowLayout = LinearLayout(this).apply {
+                          orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                      }
 
                       if (isLastLetterRow) {
-                          rowLayout.addView(TextView(this).apply {
-                              text = if (isSymbolsPage) "123" else if (selectedLangIdx == LANG_BL || selectedLangIdx == LANG_EN) "⇧" else "1/2"
-                              textSize = 14.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor(if (isShiftOrAlt || isSymbolsPage) "#38BDF8" else "#E2E8F0")); gravity = Gravity.CENTER
-                              background = GradientDrawable().apply { setColor(Color.parseColor(if (isShiftOrAlt) "#334155" else "#1E293B")); cornerRadius = 7 * dp }
-                              layoutParams = LinearLayout.LayoutParams(0, keyHeight, 1.35f).apply { marginStart = (2 * dp).toInt(); marginEnd = (3 * dp).toInt() }
-                              setOnClickListener {
-                                  if (isSymbolsPage) { isSymbolsPage = false; isNumpadPage = true; updateToolbarUI(dp); rebuildKeyGrid(dp) }
-                                  else { isShiftOrAlt = !isShiftOrAlt; rebuildKeyGrid(dp) }
-                              }
+                          val shiftWrap = FrameLayout(this).apply {
+                              setPadding(hPad, vPad, (3 * dp).toInt(), vPad)
+                              layoutParams = LinearLayout.LayoutParams(0, keyHeight, 1.35f)
+                          }
+                          shiftWrap.addView(TextView(this).apply {
+                              text = if (isSymbolsPage) "123" else if (selectedLangIdx == LANG_BL || selectedLangIdx == LANG_EN) (if (isCapsLock) "⇪" else "⇧") else "1/2"
+                              textSize = 14.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor(if (isCapsLock) "#FDE047" else if (isShiftOrAlt || isSymbolsPage) "#38BDF8" else "#E2E8F0")); gravity = Gravity.CENTER
+                              background = GradientDrawable().apply { setColor(Color.parseColor(if (isShiftOrAlt || isCapsLock) "#334155" else "#1E293B")); cornerRadius = 7 * dp }
+                              layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
                           })
+                          shiftWrap.setOnClickListener {
+                              shiftWrap.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                              if (isSymbolsPage) { isSymbolsPage = false; isNumpadPage = true; isCapsLock = false; updateToolbarUI(dp); rebuildKeyGrid(dp) }
+                              else if (selectedLangIdx == LANG_BL || selectedLangIdx == LANG_EN) {
+                                  val now = System.currentTimeMillis()
+                                  if (isShiftOrAlt && !isCapsLock && (now - lastShiftTapTime) < 340L) {
+                                      isCapsLock = true; isShiftOrAlt = true
+                                  } else if (isCapsLock) {
+                                      isCapsLock = false; isShiftOrAlt = false
+                                  } else {
+                                      isShiftOrAlt = !isShiftOrAlt; isCapsLock = false
+                                  }
+                                  lastShiftTapTime = now
+                                  rebuildKeyGrid(dp)
+                              } else {
+                                  isShiftOrAlt = !isShiftOrAlt; rebuildKeyGrid(dp)
+                              }
+                          }
+                          rowLayout.addView(shiftWrap)
                       }
 
                       for (ch in row) {
                           val sec = if (!isSymbolsPage) longPressMap[ch] else null
                           val normalBg = GradientDrawable().apply { setColor(Color.parseColor("#273244")); cornerRadius = 7 * dp }
-                          val blinkBg = GradientDrawable().apply { setColor(Color.parseColor("#4F46E5")); cornerRadius = 7 * dp; setStroke((1.5f * dp).toInt(), Color.parseColor("#38BDF8")) }
-                          val keyCell = FrameLayout(this).apply { background = normalBg; layoutParams = LinearLayout.LayoutParams(0, keyHeight, 1f).apply { marginStart = (2 * dp).toInt(); marginEnd = (2 * dp).toInt() } }
-                          keyCell.addView(TextView(this).apply { text = ch; textSize = if (selectedLangIdx == LANG_BL || selectedLangIdx == LANG_EN) 17.5f else 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT) })
-                          if (sec != null) keyCell.addView(TextView(this).apply { text = sec; textSize = 9.5f; setTextColor(Color.parseColor(if (ch.equals("a", true) || ch.equals("s", true)) "#38BDF8" else "#94A3B8")); setPadding(0, (2 * dp).toInt(), (4 * dp).toInt(), 0); layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END) })
+                          val blinkBg = GradientDrawable().apply { setColor(Color.parseColor("#4F46E5")); cornerRadius = 7 * dp; setStroke((1.2f * dp).toInt(), Color.parseColor("#38BDF8")) }
+                          val secBg = GradientDrawable().apply { setColor(Color.parseColor("#0284C7")); cornerRadius = 7 * dp; setStroke((1.2f * dp).toInt(), Color.parseColor("#FDE047")) }
+
+                          val touchCell = FrameLayout(this).apply {
+                              setPadding(hPad, vPad, hPad, vPad)
+                              layoutParams = LinearLayout.LayoutParams(0, keyHeight, 1f)
+                          }
+                          val visualKey = FrameLayout(this).apply {
+                              background = normalBg
+                              layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+                          }
+                          visualKey.addView(TextView(this).apply { text = ch; textSize = if (selectedLangIdx == LANG_BL || selectedLangIdx == LANG_EN) 18f else 18.5f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT) })
+                          if (sec != null) visualKey.addView(TextView(this).apply { text = sec; textSize = 9.5f; setTextColor(Color.parseColor(if (ch.equals("a", true) || ch.equals("s", true)) "#38BDF8" else "#94A3B8")); setPadding(0, (1.5f * dp).toInt(), (3.5f * dp).toInt(), 0); layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END) })
+                          touchCell.addView(visualKey)
 
                           var longTriggered = false
+                          var committed = false
+                          var cancelled = false
                           val lpRun = Runnable {
-                              if (sec != null) {
+                              if (sec != null && !committed && !cancelled) {
                                   longTriggered = true
-                                  keyCell.background = GradientDrawable().apply { setColor(Color.parseColor("#0284C7")); cornerRadius = 7 * dp; setStroke((1.5f * dp).toInt(), Color.parseColor("#FDE047")) }
-                                  showKeyPreview(keyCell, sec, true); commitCurrentWord(false); currentInputConnection?.commitText(sec, 1)
+                                  committed = true
+                                  activeKeyCommitAction = null
+                                  activeKeyCancelAction = null
+                                  visualKey.background = secBg
+                                  touchCell.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                  showKeyPreview(touchCell, sec, true)
+                                  commitCurrentWord(false)
+                                  currentInputConnection?.commitText(sec, 1)
                               }
                           }
-                          keyCell.setOnTouchListener { _, ev ->
-                              when (ev.action) {
-                                  MotionEvent.ACTION_DOWN -> { longTriggered = false; keyCell.background = blinkBg; keyCell.scaleX = 1.08f; keyCell.scaleY = 1.08f; showKeyPreview(keyCell, ch, false); if (sec != null) { uiHandler.removeCallbacks(lpRun); uiHandler.postDelayed(lpRun, 360L) }; true }
-                                  MotionEvent.ACTION_UP -> {
-                                      uiHandler.removeCallbacks(lpRun); keyCell.background = normalBg; keyCell.scaleX = 1f; keyCell.scaleY = 1f; scheduleDismissKeyPreview(90L)
-                                      if (!longTriggered) {
-                                          if (isSymbolsPage) { commitCurrentWord(false); currentInputConnection?.commitText(ch, 1); isSymbolsPage = false; rebuildKeyGrid(dp) }
-                                          else if (ch[0].isLetter() && (selectedLangIdx == LANG_BL || selectedLangIdx == LANG_EN)) { wordBuffer.append(ch); updateSuggestionStrip() }
-                                          else { commitCurrentWord(false); currentInputConnection?.commitText(ch, 1) }
+                          val commitPrimary = {
+                              if (!committed && !cancelled && !longTriggered) {
+                                  committed = true
+                                  uiHandler.removeCallbacks(lpRun)
+                                  visualKey.background = normalBg
+                                  if (isSymbolsPage) {
+                                      commitCurrentWord(false); currentInputConnection?.commitText(ch, 1); isSymbolsPage = false; rebuildKeyGrid(dp)
+                                  } else if (ch[0].isLetter() && (selectedLangIdx == LANG_BL || selectedLangIdx == LANG_EN)) {
+                                      wordBuffer.append(ch); updateSuggestionStrip()
+                                      if (selectedLangIdx == LANG_EN && isShiftOrAlt && !isCapsLock) {
+                                          isShiftOrAlt = false; rebuildKeyGrid(dp)
+                                      }
+                                  } else {
+                                      commitCurrentWord(false); currentInputConnection?.commitText(ch, 1)
+                                  }
+                              }
+                          }
+                          val cancelKey = {
+                              cancelled = true
+                              uiHandler.removeCallbacks(lpRun)
+                              visualKey.background = normalBg
+                          }
+
+                          touchCell.setOnTouchListener { v, ev ->
+                              when (ev.actionMasked) {
+                                  MotionEvent.ACTION_DOWN -> {
+                                      // Fast two-thumb rollover: commit previous pressed key in exact press order!
+                                      activeKeyCommitAction?.invoke()
+                                      activeKeyCommitAction = commitPrimary
+                                      activeKeyCancelAction = cancelKey
+                                      longTriggered = false; committed = false; cancelled = false
+                                      visualKey.background = blinkBg
+                                      v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                      showKeyPreview(v, ch, false)
+                                      if (sec != null) { uiHandler.removeCallbacks(lpRun); uiHandler.postDelayed(lpRun, 340L) }
+                                      true
+                                  }
+                                  MotionEvent.ACTION_MOVE -> {
+                                      if (!committed && !cancelled) {
+                                          val inside = ev.x >= -slopPx && ev.x <= v.width + slopPx && ev.y >= -slopPx && ev.y <= v.height + slopPx
+                                          if (!inside) {
+                                              cancelKey()
+                                              if (activeKeyCancelAction === cancelKey) { activeKeyCommitAction = null; activeKeyCancelAction = null }
+                                              dismissKeyPreviewNow()
+                                          }
                                       }
                                       true
                                   }
-                                  MotionEvent.ACTION_CANCEL -> { uiHandler.removeCallbacks(lpRun); keyCell.background = normalBg; keyCell.scaleX = 1f; keyCell.scaleY = 1f; dismissKeyPreviewNow(); true }
+                                  MotionEvent.ACTION_UP -> {
+                                      uiHandler.removeCallbacks(lpRun)
+                                      visualKey.background = normalBg
+                                      scheduleDismissKeyPreview(65L)
+                                      if (activeKeyCommitAction === commitPrimary) { activeKeyCommitAction = null; activeKeyCancelAction = null }
+                                      commitPrimary()
+                                      true
+                                  }
+                                  MotionEvent.ACTION_CANCEL -> {
+                                      cancelKey()
+                                      if (activeKeyCancelAction === cancelKey) { activeKeyCommitAction = null; activeKeyCancelAction = null }
+                                      dismissKeyPreviewNow()
+                                      true
+                                  }
                                   else -> false
                               }
                           }
-                          rowLayout.addView(keyCell)
+                          rowLayout.addView(touchCell)
                       }
 
                       if (isLastLetterRow) {
-                          rowLayout.addView(TextView(this).apply {
+                          val bsWrap = FrameLayout(this).apply {
+                              setPadding((3 * dp).toInt(), vPad, hPad, vPad)
+                              layoutParams = LinearLayout.LayoutParams(0, keyHeight, 1.35f)
+                          }
+                          val bsVisual = TextView(this).apply {
                               text = "⌫"; textSize = 16f; setTextColor(Color.parseColor("#F87171")); gravity = Gravity.CENTER
                               background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 7 * dp }
-                              layoutParams = LinearLayout.LayoutParams(0, keyHeight, 1.35f).apply { marginStart = (3 * dp).toInt(); marginEnd = (2 * dp).toInt() }
-                              setOnTouchListener { v, e -> when (e.action) { MotionEvent.ACTION_DOWN -> { v.alpha = 0.65f; performSingleBackspace(); uiHandler.removeCallbacks(repeatBackspaceRunnable); uiHandler.postDelayed(repeatBackspaceRunnable, 380L); true }; MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v.alpha = 1f; uiHandler.removeCallbacks(repeatBackspaceRunnable); true }; else -> false } }
-                          })
+                              layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+                          }
+                          bsWrap.addView(bsVisual)
+                          bsWrap.setOnTouchListener { v, e ->
+                              when (e.action) {
+                                  MotionEvent.ACTION_DOWN -> { activeKeyCommitAction?.invoke(); activeKeyCommitAction = null; activeKeyCancelAction = null; bsVisual.alpha = 0.65f; v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); performSingleBackspace(); uiHandler.removeCallbacks(repeatBackspaceRunnable); uiHandler.postDelayed(repeatBackspaceRunnable, 350L); true }
+                                  MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { bsVisual.alpha = 1f; uiHandler.removeCallbacks(repeatBackspaceRunnable); true }
+                                  else -> false
+                              }
+                          }
+                          rowLayout.addView(bsWrap)
                       }
                       container.addView(rowLayout)
                   }
@@ -3373,7 +3161,18 @@ jobs:
 
           class MutarzimAccessibilityService : AccessibilityService() {
 
-              companion object { var instance: MutarzimAccessibilityService? = null }
+              companion object {
+                  var instance: MutarzimAccessibilityService? = null
+                  private const val VOICE_FILTER_UR_AR = 0
+                  private const val VOICE_FILTER_TRANS = 1
+                  private const val VOICE_FILTER_BOTH = 2
+              }
+
+              private data class TranslationBlock(
+                  val original: String,
+                  val roman: String,
+                  val translation: String
+              )
 
               private lateinit var windowManager: WindowManager
               private var voicePlayer: TeacherVoicePlayer? = null
@@ -3392,20 +3191,33 @@ jobs:
 
               private var screenWidth = 1080; private var screenHeight = 1920
               private var iconSizePx = 140; private var isDockedRight = true; private var dockY = 600
-              private var targetLang = "Bengali"; private var modeIdx = 0; private var isTranslating = false
+              private var targetLang = "Bengali"; private var modeIdx = 0; private var voiceFilterIdx = VOICE_FILTER_UR_AR
+              private var isTranslating = false
 
               private var currentFullTranslation = ""; private var currentWordsList = ""
               private var showingWordsView = false; private var dictIsEnglishMode = false
+              private val studyPlayButtons = mutableMapOf<String, TextView>()
 
               private val chatCache = object : LinkedHashMap<String, String>(80, 0.75f, true) {
                   override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 80
               }
 
+              private val allAppLangs = listOf("Bengali", "English", "Arabic", "Urdu", "Hindi", "Spanish", "French")
               private val quickTargetLangs = listOf("Bengali", "English", "Arabic", "Urdu")
               private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-              private val httpClient = NetClients.normal
-              private val fastHttpClient = NetClients.fast
-              private val instantHttpClient = NetClients.instant
+              private val sharedPool = ConnectionPool(8, 5, TimeUnit.MINUTES)
+              private val httpClient = OkHttpClient.Builder()
+                  .connectionPool(sharedPool)
+                  .connectTimeout(8, TimeUnit.SECONDS)
+                  .readTimeout(20, TimeUnit.SECONDS)
+                  .callTimeout(25, TimeUnit.SECONDS)
+                  .build()
+              private val fastHttpClient = OkHttpClient.Builder()
+                  .connectionPool(sharedPool)
+                  .connectTimeout(2, TimeUnit.SECONDS)
+                  .readTimeout(4, TimeUnit.SECONDS)
+                  .callTimeout(5, TimeUnit.SECONDS)
+                  .build()
 
               override fun onServiceConnected() {
                   super.onServiceConnected()
@@ -3420,16 +3232,120 @@ jobs:
               override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
               override fun onInterrupt() {}
 
-              private fun speakSmart(text: String) {
-                  voicePlayer?.speakSmart(text)
+              private fun speakSmart(text: String, playId: String = "default", onStateChanged: ((String?) -> Unit)? = null) {
+                  voicePlayer?.speakOrToggle(text, playId, onStateChanged)
+              }
+
+              private fun voiceFilterShortLabel(idx: Int): String = when (idx) {
+                  VOICE_FILTER_UR_AR -> "UR/AR"
+                  VOICE_FILTER_TRANS -> "Trans"
+                  else -> "Both"
+              }
+
+              private fun voiceFilterToastLabel(idx: Int): String = when (idx) {
+                  VOICE_FILTER_UR_AR -> "Voice: Urdu / Arabic Only (No Bangla)"
+                  VOICE_FILTER_TRANS -> "Voice: Translation Only"
+                  else -> "Voice: Both (Original + Translation)"
+              }
+
+              private fun normalizeTranslationOutput(raw: String): String {
+                  val cleanedLines = raw.replace("\r\n", "\n").split("\n").map { line ->
+                      var t = line.trim().replace("**", "")
+                      t = t.replace(Regex("^(Line\\s*[123]\\s*[:\\-]\\s*)", RegexOption.IGNORE_CASE), "")
+                      t = t.replace(Regex("^(Original|Urdu|Arabic|Source)\\s*[:\\-]\\s*", RegexOption.IGNORE_CASE), "")
+                      t = t.replace(Regex("^(Roman|Pronunciation|Transliteration)\\s*[:\\-]\\s*", RegexOption.IGNORE_CASE), "• ")
+                      t = t.replace(Regex("^(Translation|Bengali|Bangla|English)\\s*[:\\-]\\s*", RegexOption.IGNORE_CASE), "➜ ")
+                      if (t.startsWith("• • ")) t = t.removePrefix("• ")
+                      if (t.startsWith("➜ ➜ ")) t = t.removePrefix("➜ ")
+                      t
+                  }
+                  return cleanedLines.joinToString("\n").replace(Regex("\\n{3,}"), "\n\n").trim()
+              }
+
+              private fun parseTranslationBlocks(rawText: String): List<TranslationBlock> {
+                  val normalized = normalizeTranslationOutput(rawText)
+                  if (normalized.isBlank()) return emptyList()
+
+                  val blocks = mutableListOf<TranslationBlock>()
+                  val origLines = mutableListOf<String>()
+                  val romanLines = mutableListOf<String>()
+                  val transLines = mutableListOf<String>()
+
+                  fun flushBlock() {
+                      if (origLines.isNotEmpty() || romanLines.isNotEmpty() || transLines.isNotEmpty()) {
+                          blocks.add(
+                              TranslationBlock(
+                                  original = origLines.joinToString("\n").trim(),
+                                  roman = romanLines.joinToString("\n").trim(),
+                                  translation = transLines.joinToString("\n").trim()
+                              )
+                          )
+                          origLines.clear(); romanLines.clear(); transLines.clear()
+                      }
+                  }
+
+                  for (rawLine in normalized.split("\n")) {
+                      val line = rawLine.trim()
+                      if (line.isEmpty()) {
+                          flushBlock()
+                          continue
+                      }
+                      when {
+                          line.startsWith("•") || line.startsWith("·") -> {
+                              val cleanRoman = line.removePrefix("•").removePrefix("·").trim()
+                              if (transLines.isNotEmpty()) flushBlock()
+                              romanLines.add("• $cleanRoman")
+                          }
+                          line.startsWith("➜") || line.startsWith("->") || line.startsWith("→") -> {
+                              val cleanTrans = line.removePrefix("➜").removePrefix("->").removePrefix("→").trim()
+                              transLines.add("➜ $cleanTrans")
+                          }
+                          else -> {
+                              if (transLines.isNotEmpty() || romanLines.isNotEmpty()) flushBlock()
+                              origLines.add(line)
+                          }
+                      }
+                  }
+                  flushBlock()
+                  return blocks
+              }
+
+              private fun extractAudioForBlock(block: TranslationBlock, filterIdx: Int): String {
+                  val origClean = block.original.trim()
+                  val transClean = block.translation.removePrefix("➜").trim()
+                  return when (filterIdx) {
+                      VOICE_FILTER_UR_AR -> {
+                          when {
+                              origClean.isNotEmpty() && containsArabicOrUrdu(origClean) -> origClean
+                              transClean.isNotEmpty() && containsArabicOrUrdu(transClean) -> transClean
+                              origClean.isNotEmpty() -> origClean
+                              else -> transClean
+                          }
+                      }
+                      VOICE_FILTER_TRANS -> {
+                          if (transClean.isNotEmpty()) transClean else origClean
+                      }
+                      else -> {
+                          listOf(origClean, transClean).filter { it.isNotEmpty() }.joinToString("\n")
+                      }
+                  }
+              }
+
+              private fun extractAudioForPassage(rawText: String, filterIdx: Int): String {
+                  val blocks = parseTranslationBlocks(rawText)
+                  if (blocks.isEmpty()) return rawText
+                  return blocks.map { extractAudioForBlock(it, filterIdx) }.filter { it.isNotBlank() }.joinToString("\n")
               }
 
               private fun extractArabicOrUrduLine(raw: String): String {
                   val lines = raw.split("\n").map { it.trim() }
                   for (line in lines) {
-                      if (line.startsWith("•") && line.any { it in '\u0600'..'\u06FF' }) {
+                      if (line.startsWith("•") && containsArabicOrUrdu(line)) {
                           return line.removePrefix("•").substringBefore("—").substringBefore("-").trim()
                       }
+                  }
+                  for (line in lines) {
+                      if (containsArabicOrUrdu(line)) return line.removePrefix("•").removePrefix("➜").trim()
                   }
                   return raw.take(220)
               }
@@ -3440,9 +3356,12 @@ jobs:
                   val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
                   targetLang = prefs.getString("target_lang", "Bengali") ?: "Bengali"
                   modeIdx = prefs.getInt("mode_idx", 0)
+                  voiceFilterIdx = prefs.getInt("voice_filter_idx", VOICE_FILTER_UR_AR).coerceIn(0, 2)
               }
 
-              fun reloadPrefsOnly() { loadPrefs() }
+              fun reloadConfigOnly() {
+                  loadPrefs()
+              }
 
               fun reloadConfigAndShow() {
                   loadPrefs()
@@ -3467,7 +3386,7 @@ jobs:
                   var initX = 0f; var initY = 0f
                   icon.setOnTouchListener { _, ev ->
                       when (ev.action) {
-                          MotionEvent.ACTION_DOWN -> { NetClients.warmUp(); initX = ev.rawX; initY = ev.rawY; removeTapMenuOverlay(); icon.alpha = 1f; icon.scaleX = 1.12f; icon.scaleY = 1.12f; true }
+                          MotionEvent.ACTION_DOWN -> { initX = ev.rawX; initY = ev.rawY; removeTapMenuOverlay(); icon.alpha = 1f; icon.scaleX = 1.12f; icon.scaleY = 1.12f; true }
                           MotionEvent.ACTION_MOVE -> { params.x = (ev.rawX - iconSizePx / 2).toInt(); params.y = (ev.rawY - iconSizePx / 2).toInt(); try { windowManager.updateViewLayout(icon, params) } catch (_: Exception) {}; true }
                           MotionEvent.ACTION_UP -> {
                               icon.scaleX = 1f; icon.scaleY = 1f
@@ -3538,7 +3457,7 @@ jobs:
                       setPadding((8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt())
                       background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 9 * dp }
                       layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * dp).toInt() }
-                      setOnClickListener { if (latestDictResult.isNotEmpty()) speakSmart(extractArabicOrUrduLine(latestDictResult)) }
+                      setOnClickListener { if (latestDictResult.isNotEmpty()) speakSmart(extractArabicOrUrduLine(latestDictResult), "dict_play") }
                   })
 
                   header.addView(TextView(this).apply {
@@ -3574,8 +3493,8 @@ jobs:
                   fun refreshModeUI() {
                       btnModeBn.apply { setTextColor(if (!dictIsEnglishMode) Color.WHITE else Color.parseColor("#94A3B8")); background = GradientDrawable().apply { setColor(Color.parseColor(if (!dictIsEnglishMode) "#4F46E5" else "#1E293B")); cornerRadius = 10 * dp; if (!dictIsEnglishMode) setStroke((1.2f * dp).toInt(), Color.parseColor("#38BDF8")) } }
                       btnModeEn.apply { setTextColor(if (dictIsEnglishMode) Color.WHITE else Color.parseColor("#94A3B8")); background = GradientDrawable().apply { setColor(Color.parseColor(if (dictIsEnglishMode) "#0EA5E9" else "#1E293B")); cornerRadius = 10 * dp; if (dictIsEnglishMode) setStroke((1.2f * dp).toInt(), Color.parseColor("#FDE047")) } }
-                      etWord.hint = if (dictIsEnglishMode) "Type English word or phrase..." else "বাংলা শব্দ বা বাক্য লিখুন..."
-                      if (latestDictResult.isEmpty()) tvResult.text = if (dictIsEnglishMode) "Type English word — get বাংলা, Saudi Local, Standard Arabic & Urdu." else "বাংলায় শব্দ লিখুন — English, Saudi Local, Standard Arabic ও Urdu অর্থ আসবে।"
+                      etWord.hint = if (dictIsEnglishMode) "Type English word or phrase..." else "Type Bengali word or phrase..."
+                      if (latestDictResult.isEmpty()) tvResult.text = if (dictIsEnglishMode) "Type English word — get Bengali, Saudi Local, Standard Arabic & Urdu." else "Type Bengali word — get English, Saudi Local, Standard Arabic & Urdu."
                   }
                   btnModeBn.setOnClickListener { dictIsEnglishMode = false; refreshModeUI() }; btnModeEn.setOnClickListener { dictIsEnglishMode = true; refreshModeUI() }; refreshModeUI()
 
@@ -3615,7 +3534,7 @@ jobs:
                       • [Natural Urdu in Urdu script] — [English pronunciation]
                       Keep concise and accurate. No extra intro.
                   """.trimIndent()
-                  val res = ApiKeyManager.callGemini(this, fastHttpClient, null, prompt, forceFastModel = true, temperature = 0.2, maxOutputTokens = 800, maxTotalAttempts = 3)
+                  val res = ApiKeyManager.callGemini(this, fastHttpClient, null, prompt, forceFastModel = true, temperature = 0.15, maxOutputTokens = 512, maxTotalAttempts = 3)
                   return res.text ?: "Error: ${res.error}"
               }
 
@@ -3670,20 +3589,18 @@ jobs:
                       val cacheKey = "$targetLang|${node.text}"
                       chatCache[cacheKey]?.let { cached -> showQuickChatOverlay(cached, node.bounds, false); return }
                       val session = ++quickChatSessionId
-                      val isUrduOrArabic = containsArabicOrUrdu(node.text)
-                                val needsRoman = isUrduOrArabic || targetLang == "Urdu" || targetLang == "Arabic"
+                      val isUrduOrArabic = containsArabicOrUrdu(node.text) || targetLang == "Urdu" || targetLang == "Arabic"
                       showQuickChatOverlay("Translating...", node.bounds, true)
                       serviceScope.launch {
                           try {
-                              val needsAi = needsRoman && modeIdx != 3 && ApiKeyManager.getKeys(this@MutarzimAccessibilityService).isNotEmpty()
-                              val aiDeferred: Deferred<String?>? = if (needsAi) async(Dispatchers.IO) { translateChatWithGeminiFast(node.text) } else null
                               val fast = withContext(Dispatchers.IO) { callInstantWebTranslate(node.text, isUrduOrArabic) }
                               if (fast != null && quickChatSessionId == session) {
                                   chatCache[cacheKey] = fast
                                   showQuickChatOverlay(fast, node.bounds, false)
-                                  if (aiDeferred == null) return@launch
+                                  val hasRomanIfNeeded = !isUrduOrArabic || fast.contains("•")
+                                  if (hasRomanIfNeeded || ApiKeyManager.getKeys(this@MutarzimAccessibilityService).isEmpty() || modeIdx == 3) return@launch
                               }
-                              val ai = if (aiDeferred != null) aiDeferred.await() else withContext(Dispatchers.IO) { translateChatWithGeminiFast(node.text) }
+                              val ai = withContext(Dispatchers.IO) { translateChatWithGeminiFast(node.text, isUrduOrArabic) }
                               val finalRes = ai ?: fast ?: "Network slow. Tap & try again."
                               chatCache[cacheKey] = finalRes
                               if (quickChatSessionId == session) {
@@ -3702,23 +3619,31 @@ jobs:
                   captureRegionAndTranslate(spotRect, spotRect)
               }
 
-              private fun translateChatWithGeminiFast(text: String): String? {
+              private fun translateChatWithGeminiFast(text: String, isUrduOrArabic: Boolean): String? {
                   if (ApiKeyManager.getKeys(this).isEmpty()) return null
-                  val srcUA = containsArabicOrUrdu(text)
-                  val tgtUA = (targetLang == "Urdu" || targetLang == "Arabic")
-                  val prompt = when {
-                      srcUA -> "Translate this Urdu/Arabic chat message into natural $targetLang.\nOutput strictly 3 lines only, in this exact order:\n[Exact original text, unchanged, no prefix]\n• [Clear Roman/English-letter pronunciation of the original]\n➜ [Smooth natural $targetLang translation]\nNo extra text.\n\n$text"
-                      tgtUA -> "Translate into natural $targetLang.\nOutput strictly 2 lines only, in this exact order:\n➜ [Natural $targetLang translation]\n• [Clear Roman/English-letter pronunciation of that translation]\nNo extra text.\n\n$text"
-                      else -> "Translate concisely into natural $targetLang. Output ONLY the translation:\n$text"
+                  val prompt = if (isUrduOrArabic) {
+                      """
+                      Translate this chat message into natural $targetLang.
+                      Output STRICTLY in this exact 3-line order with NO labels and NO markdown:
+                      Line 1: Exact original message as given (Urdu/Arabic script if source is Urdu/Arabic)
+                      Line 2: • [Clear Roman/English pronunciation of the Urdu/Arabic text]
+                      Line 3: ➜ [Smooth natural $targetLang translation]
+
+                      Message:
+                      $text
+                      """.trimIndent()
+                  } else {
+                      "Translate concisely into natural $targetLang. Output ONLY the translation:\n$text"
                   }
-                  return ApiKeyManager.callGemini(this, fastHttpClient, null, prompt, forceFastModel = true, temperature = 0.15, maxOutputTokens = 420, maxTotalAttempts = 2).text
+                  val out = ApiKeyManager.callGemini(this, fastHttpClient, null, prompt, forceFastModel = true, temperature = 0.15, maxOutputTokens = 320, maxTotalAttempts = 2).text
+                  return out?.let { normalizeTranslationOutput(it) }
               }
 
               private fun callInstantWebTranslate(text: String, includeRoman: Boolean = false): String? {
                   return try {
                       val tl = when (targetLang) { "Bengali" -> "bn"; "English" -> "en"; "Arabic" -> "ar"; "Hindi" -> "hi"; "Urdu" -> "ur"; "Spanish" -> "es"; "French" -> "fr"; else -> "bn" }
                       val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$tl${if (includeRoman) "&dt=t&dt=rm" else "&dt=t"}&q=${URLEncoder.encode(text, "UTF-8")}"
-                      instantHttpClient.newCall(Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").build()).execute().use { resp ->
+                      fastHttpClient.newCall(Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").build()).execute().use { resp ->
                           if (!resp.isSuccessful) return null
                           val segs = JSONArray(resp.body?.string() ?: return null).optJSONArray(0) ?: return null
                           val tSb = StringBuilder(); val rSb = StringBuilder()
@@ -3728,11 +3653,9 @@ jobs:
                               if (includeRoman && s.length() > 3 && !s.isNull(3)) { val rm = s.optString(3, "").trim(); if (rm.isNotEmpty()) { if (rSb.isNotEmpty()) rSb.append(" "); rSb.append(rm) } }
                           }
                           val tr = tSb.toString().trim(); if (tr.isEmpty()) return null
-                          if (includeRoman && containsArabicOrUrdu(text)) {
-                                        val original = text.replace(Regex("\\s+"), " ").trim()
-                                        val rm = rSb.toString().trim()
-                                        if (rm.isNotEmpty()) "$original\n• $rm\n➜ $tr" else "$original\n➜ $tr"
-                                    } else tr
+                          if (includeRoman && rSb.isNotEmpty()) "${text.trim()}\n• ${rSb.toString().trim()}\n➜ $tr"
+                          else if (includeRoman) "${text.trim()}\n➜ $tr"
+                          else tr
                       }
                   } catch (_: Exception) { null }
               }
@@ -3759,8 +3682,15 @@ jobs:
                       background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 7 * dp }
                       layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (5 * dp).toInt() }
                       setOnClickListener {
-                          val toSpeak = if (quickChatSourceText.isNotBlank() && containsArabicOrUrdu(quickChatSourceText) && !containsArabicOrUrdu(quickChatCurrentText)) quickChatSourceText + "\n" + quickChatCurrentText else quickChatCurrentText
-                          if (toSpeak.isNotBlank() && toSpeak != "Translating...") speakSmart(toSpeak)
+                          loadPrefs()
+                          if (quickChatCurrentText.isNotBlank() && quickChatCurrentText != "Translating...") {
+                              val toSpeak = if (voiceFilterIdx == VOICE_FILTER_UR_AR && quickChatSourceText.isNotBlank() && containsArabicOrUrdu(quickChatSourceText)) {
+                                  quickChatSourceText
+                              } else {
+                                  extractAudioForPassage(quickChatCurrentText, voiceFilterIdx)
+                              }
+                              speakSmart(toSpeak, "quick_chat")
+                          }
                       }
                   })
 
@@ -3779,17 +3709,17 @@ jobs:
                       setOnClickListener { voicePlayer?.stop(); removeQuickChatOverlay() }
                   })
                   container.addView(headerBar)
-                            container.addView(makeVoiceChipsRow(dp, 10.5f))
 
                   val tvBody = TextView(this).apply { this.text = formatDisplayText(text, isLoading); setTextColor(if (isLoading) Color.parseColor("#38BDF8") else Color.WHITE); textSize = 14.5f; setLineSpacing(4f, 1.18f) }
                   quickChatTextView = tvBody
-                  container.addView(ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT); addView(tvBody) })
+                  val scrollHeight = if (text.length > 260) (screenHeight * 0.36f).toInt() else LinearLayout.LayoutParams.WRAP_CONTENT
+                  container.addView(ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, scrollHeight); addView(tvBody) })
 
                   val boxWidth = targetRect.width().coerceIn((225 * dp).toInt(), (screenWidth * 0.88f).toInt())
                   val params = WindowManager.LayoutParams(boxWidth, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply {
                       gravity = Gravity.TOP or Gravity.START
                       x = targetRect.left.coerceIn((14 * dp).toInt(), (screenWidth - boxWidth - (14 * dp).toInt()).coerceAtLeast(14))
-                      y = targetRect.top.coerceIn((68 * dp).toInt(), screenHeight - (180 * dp).toInt())
+                      y = targetRect.top.coerceIn((68 * dp).toInt(), screenHeight - (220 * dp).toInt())
                   }
                   var dsx = 0; var dsy = 0; var tsx = 0f; var tsy = 0f
                   headerBar.setOnTouchListener { _, ev ->
@@ -3871,7 +3801,7 @@ jobs:
                                   val r = (region.right + pad).coerceIn(l + 1, fullBitmap.width); val b = (region.bottom + pad).coerceIn(t + 1, fullBitmap.height)
                                   val c = Bitmap.createBitmap(fullBitmap, l, t, r - l, b - t); fullBitmap.recycle(); c
                               } else fullBitmap
-                              val maxDim = if (quickOverlayRect != null) 800 else 1024
+                              val maxDim = if (quickOverlayRect != null) 640 else 960
                               val finalBitmap = if (cropped.width > maxDim || cropped.height > maxDim) {
                                   val s = maxDim.toFloat() / max(cropped.width, cropped.height)
                                   val sb = Bitmap.createScaledBitmap(cropped, (cropped.width * s).toInt().coerceAtLeast(1), (cropped.height * s).toInt().coerceAtLeast(1), true)
@@ -3895,68 +3825,58 @@ jobs:
                           }
                           override fun onFailure(errorCode: Int) { floatingIconView?.visibility = View.VISIBLE; isTranslating = false; Toast.makeText(this@MutarzimAccessibilityService, "Capture error ($errorCode)", Toast.LENGTH_SHORT).show() }
                       })
-                  }, 100)
+                  }, 35)
               }
 
               private fun buildSystemInstruction(): String {
-                  val targetIsUrduOrArabic = (targetLang == "Urdu" || targetLang == "Arabic")
-                  val style = when (modeIdx) {
-                      0 -> "You are a master multilingual book translator translating into deeply natural $targetLang."
-                      1 -> "You are a master literary translator rendering text into eloquent, poetic $targetLang while keeping the meaning faithful."
-                      else -> "You are a fast, accurate translator rendering text into clear natural $targetLang."
+                  return when (modeIdx) {
+                      0 -> """
+                          You are a master multilingual book translator translating into deeply natural $targetLang.
+                          Break the text into individual sentences. For EVERY sentence, output STRICTLY in this exact 3-line order with NO extra labels, NO numbering, and NO markdown asterisks:
+                          1st line: Exact original sentence in its original script (e.g. Urdu or Arabic script — NEVER skip this line).
+                          2nd line (MANDATORY if original OR $targetLang is Urdu or Arabic): Start with "• " followed by clear Roman/English pronunciation of the Urdu or Arabic sentence.
+                          3rd line (MANDATORY): Start with "➜ " followed by the smooth, natural $targetLang translation.
+
+                          Example (Urdu to Bengali):
+                          علم حاصل کرنا ہر مسلمان پر فرض ہے۔
+                          • Ilm hasil karna har Musalman par farz hai.
+                          ➜ জ্ঞান অর্জন করা প্রত্যেক মুসলমানের ওপর ফরজ।
+
+                          Leave ONE blank line between sentence blocks. Do not write any intro or summary.
+                      """.trimIndent()
+                      1 -> """
+                          You are a master literary translator rendering text into eloquent $targetLang.
+                          For EVERY sentence, output STRICTLY in this exact order (NO labels, NO markdown):
+                          1st line: Exact original sentence in its original script (Urdu/Arabic/etc.).
+                          2nd line (if original OR $targetLang is Urdu or Arabic): "• " + clear Roman/English pronunciation.
+                          3rd line: "➜ " + eloquent, poetic $targetLang translation.
+                          Leave ONE blank line between blocks. No intro.
+                      """.trimIndent()
+                      else -> """
+                          Read all text in the image accurately and translate sentence by sentence into clear $targetLang.
+                          For EVERY sentence, output in this exact order (NO labels, NO markdown):
+                          1st line: Exact original sentence.
+                          2nd line (if original OR $targetLang is Urdu or Arabic): "• " + Roman/English pronunciation.
+                          3rd line: "➜ " + natural $targetLang translation.
+                          Leave ONE blank line between sentences. Never omit the original line or the translation.
+                      """.trimIndent()
                   }
-                  val line4 = if (targetIsUrduOrArabic) "Line 4: ONLY if the original is NOT Urdu/Arabic: start with \"• \" followed by clear Roman (English letters) pronunciation of the $targetLang translation.\n" else ""
-                  val format = "STRICT OUTPUT FORMAT. Work sentence by sentence. For EVERY sentence output these lines in this exact order:\n" +
-                      "Line 1: the exact original sentence in its original script, no prefix (never skip this for Urdu/Arabic).\n" +
-                      "Line 2: ONLY if the original is Urdu or Arabic: start with \"• \" followed by clear Roman (English letters) pronunciation of that original sentence.\n" +
-                      "Line 3 (MANDATORY): start with \"➜ \" followed by the natural $targetLang translation.\n" +
-                      line4 +
-                      "Leave ONE blank line between sentences. No intro, no notes."
-                  return "$style\n$format"
               }
 
               private fun callGeminiImageMultiKey(bitmap: Bitmap, isQuickChat: Boolean): String {
-                  val stream = ByteArrayOutputStream(); bitmap.compress(Bitmap.CompressFormat.JPEG, if (isQuickChat) 68 else 78, stream)
+                  val stream = ByteArrayOutputStream(); bitmap.compress(Bitmap.CompressFormat.JPEG, if (isQuickChat) 55 else 72, stream)
                   val b64 = Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
                   val res = ApiKeyManager.callGemini(
                       this, if (isQuickChat) fastHttpClient else httpClient,
                       buildSystemInstruction(),
-                      "Read every word in this image and translate into $targetLang following the strict format.",
+                      "Read every word in this image and translate into $targetLang following the exact 3-line format (Original, then • Roman pronunciation, then ➜ $targetLang translation).",
                       "image/jpeg", b64,
                       forceFastModel = isQuickChat,
-                      temperature = if (modeIdx == 1) 0.35 else 0.18,
-                      maxOutputTokens = if (isQuickChat) 384 else 4096,
+                      temperature = if (modeIdx == 1) 0.35 else 0.15,
+                      maxOutputTokens = if (isQuickChat) 320 else 3072,
                       maxTotalAttempts = if (isQuickChat) 2 else 4
                   )
-                  return res.text ?: "Error: ${res.error}"
-              }
-
-              private fun makeVoiceChipsRow(dp: Float, sizeSp: Float): LinearLayout {
-                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
-                  val contentLabels = arrayOf("🎧 Urdu/Arabic only", "🎧 Translation only", "🎧 Everything")
-                  val readLabels = arrayOf("¶ Whole text", "▤ Block by block")
-                  val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, (2 * dp).toInt(), 0, (6 * dp).toInt()) }
-                  fun chip(): TextView = TextView(this).apply {
-                      textSize = sizeSp; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#E2E8F0"))
-                      setPadding((8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt())
-                      background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 8 * dp; setStroke((1 * dp).toInt(), Color.parseColor("#38BDF8")) }
-                      layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * dp).toInt() }
-                  }
-                  val chipContent = chip(); val chipRead = chip()
-                  chipContent.text = contentLabels[prefs.getInt("voice_content_idx", 0).coerceIn(0, 2)]
-                  chipRead.text = readLabels[prefs.getInt("read_mode_idx", 0).coerceIn(0, 1)]
-                  chipContent.setOnClickListener {
-                      voicePlayer?.stop()
-                      val n = (prefs.getInt("voice_content_idx", 0) + 1) % 3
-                      prefs.edit().putInt("voice_content_idx", n).apply(); chipContent.text = contentLabels[n]
-                  }
-                  chipRead.setOnClickListener {
-                      voicePlayer?.stop()
-                      val n = (prefs.getInt("read_mode_idx", 0) + 1) % 2
-                      prefs.edit().putInt("read_mode_idx", n).apply(); chipRead.text = readLabels[n]
-                  }
-                  row.addView(chipContent); row.addView(chipRead)
-                  return row
+                  return res.text?.let { normalizeTranslationOutput(it) } ?: "Error: ${res.error}"
               }
 
               private fun formatDisplayText(rawText: String, isLoading: Boolean): CharSequence {
@@ -3964,53 +3884,121 @@ jobs:
                   val ssb = SpannableStringBuilder(); val lines = rawText.split("\n")
                   for (i in lines.indices) {
                       val l = lines[i]; val t = l.trim(); val s = ssb.length; ssb.append(l); val e = ssb.length
-                      when { t.startsWith("➜") -> ssb.setSpan(ForegroundColorSpan(Color.WHITE), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); t.startsWith("•") -> ssb.setSpan(ForegroundColorSpan(Color.parseColor("#FDE047")), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); t.isNotEmpty() -> ssb.setSpan(ForegroundColorSpan(Color.parseColor("#93C5FD")), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+                      when {
+                          t.startsWith("➜") -> ssb.setSpan(ForegroundColorSpan(Color.WHITE), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                          t.startsWith("•") -> ssb.setSpan(ForegroundColorSpan(Color.parseColor("#FDE047")), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                          t.isNotEmpty() -> ssb.setSpan(ForegroundColorSpan(Color.parseColor("#93C5FD")), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                      }
                       if (i < lines.lastIndex) ssb.append("\n")
                   }
                   return ssb
               }
 
+              private fun refreshStudyPlayButtons(activeId: String?) {
+                  val dp = resources.displayMetrics.density
+                  for ((id, btn) in studyPlayButtons) {
+                      val playing = (id == activeId)
+                      if (id == "full_all") {
+                          btn.text = if (playing) "⏹ Stop" else "🔊 All"
+                          btn.setTextColor(Color.WHITE)
+                          btn.background = GradientDrawable().apply {
+                              setColor(Color.parseColor(if (playing) "#DC2626" else "#0EA5E9"))
+                              cornerRadius = 8 * dp
+                          }
+                      } else {
+                          btn.text = if (playing) "⏹" else "🔊"
+                          btn.setTextColor(Color.WHITE)
+                          btn.background = GradientDrawable().apply {
+                              setColor(Color.parseColor(if (playing) "#DC2626" else "#334155"))
+                              cornerRadius = 10 * dp
+                              if (playing) setStroke((1 * dp).toInt(), Color.parseColor("#FCA5A5"))
+                          }
+                      }
+                  }
+              }
+
               private fun showStudyPanel(text: String, isLoading: Boolean) {
                   removeStudyPanel()
+                  loadPrefs()
                   val dp = resources.displayMetrics.density
+                  studyPlayButtons.clear()
+
                   val container = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL; setPadding((14 * dp).toInt(), (11 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt())
+                      orientation = LinearLayout.VERTICAL; setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (12 * dp).toInt())
                       background = GradientDrawable().apply { setColor(Color.parseColor("#FA0F172A")); cornerRadii = floatArrayOf(22 * dp, 22 * dp, 22 * dp, 22 * dp, 0f, 0f, 0f, 0f); setStroke((1.5f * dp).toInt(), Color.parseColor("#4F46E5")) }; elevation = 20f
                   }
-                  val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, (10 * dp).toInt()) }
+
+                  val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, (8 * dp).toInt()) }
                   val leftBox = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
-                  leftBox.addView(TextView(this).apply { this.text = "Mutarzim"; setTextColor(Color.parseColor("#38BDF8")); textSize = 14.5f; setTypeface(null, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (5 * dp).toInt() } })
+                  leftBox.addView(TextView(this).apply { this.text = "Mutarzim"; setTextColor(Color.parseColor("#38BDF8")); textSize = 14f; setTypeface(null, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (4 * dp).toInt() } })
                   leftBox.addView(TextView(this).apply {
-                      this.text = "➜ $targetLang"; setTextColor(Color.parseColor("#E2E8F0")); textSize = 10.5f; setTypeface(null, Typeface.BOLD)
-                      setPadding((6 * dp).toInt(), (4 * dp).toInt(), (6 * dp).toInt(), (4 * dp).toInt())
+                      this.text = "➜ $targetLang"; setTextColor(Color.parseColor("#E2E8F0")); textSize = 10f; setTypeface(null, Typeface.BOLD)
+                      setPadding((5 * dp).toInt(), (4 * dp).toInt(), (5 * dp).toInt(), (4 * dp).toInt())
                       background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 8 * dp; setStroke((1 * dp).toInt(), Color.parseColor("#38BDF8")) }
                       setOnClickListener {
                           val next = quickTargetLangs[(quickTargetLangs.indexOf(targetLang) + 1) % quickTargetLangs.size]
-                          targetLang = next; getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE).edit().putString("target_lang", next).apply()
-                          this.text = "➜ $next"; Toast.makeText(this@MutarzimAccessibilityService, "Target: $next", Toast.LENGTH_SHORT).show()
+                          targetLang = next
+                          val appIdx = allAppLangs.indexOf(next).coerceAtLeast(0)
+                          getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE).edit()
+                              .putString("target_lang", next)
+                              .putInt("lang_idx", appIdx)
+                              .apply()
+                          this.text = "➜ $next"
+                          Toast.makeText(this@MutarzimAccessibilityService, "Target: $next", Toast.LENGTH_SHORT).show()
                       }
                   })
                   header.addView(leftBox)
 
-                  val tvText = TextView(this).apply { this.text = formatDisplayText(text, isLoading); setTextColor(if (isLoading) Color.parseColor("#38BDF8") else Color.WHITE); textSize = 15.5f; setLineSpacing(6f, 1.22f) }
+                  val contentContainer = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                  }
+
+                  lateinit var renderContent: () -> Unit
 
                   if (!isLoading) {
-                      header.addView(TextView(this).apply {
-                          this.text = "🔊"; textSize = 13.5f; gravity = Gravity.CENTER
-                          setPadding((7 * dp).toInt(), (4 * dp).toInt(), (7 * dp).toInt(), (4 * dp).toInt())
-                          background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 9 * dp }
-                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (5 * dp).toInt() }
+                      val btnVoiceFilter = TextView(this).apply {
+                          this.text = voiceFilterShortLabel(voiceFilterIdx)
+                          setTextColor(Color.parseColor("#FDE047")); textSize = 10.5f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
+                          setPadding((7 * dp).toInt(), (5 * dp).toInt(), (7 * dp).toInt(), (5 * dp).toInt())
+                          background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 8 * dp; setStroke((1 * dp).toInt(), Color.parseColor("#FDE047")) }
+                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (4 * dp).toInt() }
                           setOnClickListener {
-                              val toSpeak = if (showingWordsView && currentWordsList.isNotEmpty()) currentWordsList else currentFullTranslation.ifEmpty { text }
-                              speakSmart(toSpeak)
+                              voiceFilterIdx = (voiceFilterIdx + 1) % 3
+                              getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE).edit().putInt("voice_filter_idx", voiceFilterIdx).apply()
+                              this.text = voiceFilterShortLabel(voiceFilterIdx)
+                              Toast.makeText(this@MutarzimAccessibilityService, voiceFilterToastLabel(voiceFilterIdx), Toast.LENGTH_SHORT).show()
                           }
-                      })
+                      }
+                      header.addView(btnVoiceFilter)
+
+                      val btnPlayAll = TextView(this).apply {
+                          this.text = "🔊 All"; setTextColor(Color.WHITE); textSize = 10.5f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
+                          setPadding((7 * dp).toInt(), (5 * dp).toInt(), (7 * dp).toInt(), (5 * dp).toInt())
+                          background = GradientDrawable().apply { setColor(Color.parseColor("#0EA5E9")); cornerRadius = 8 * dp }
+                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (4 * dp).toInt() }
+                          setOnClickListener {
+                              val raw = if (showingWordsView && currentWordsList.isNotEmpty()) currentWordsList else currentFullTranslation.ifEmpty { text }
+                              val audioText = if (showingWordsView) {
+                                  if (voiceFilterIdx == VOICE_FILTER_UR_AR) {
+                                      raw.split(Regex("\\n\\s*\\n")).mapNotNull { blk ->
+                                          blk.split("\n").firstOrNull { it.trim().isNotEmpty() }?.trim()
+                                      }.joinToString("\n")
+                                  } else raw
+                              } else {
+                                  extractAudioForPassage(raw, voiceFilterIdx)
+                              }
+                              speakSmart(audioText, "full_all") { activeId -> refreshStudyPlayButtons(activeId) }
+                          }
+                      }
+                      studyPlayButtons["full_all"] = btnPlayAll
+                      header.addView(btnPlayAll)
 
                       val btnSaveWords = TextView(this).apply {
-                          this.text = "★ Save"; setTextColor(Color.WHITE); textSize = 11f; setTypeface(null, Typeface.BOLD)
-                          setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt())
-                          background = GradientDrawable().apply { setColor(Color.parseColor("#7C3AED")); cornerRadius = 9 * dp }
-                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (5 * dp).toInt() }
+                          this.text = "★ Save"; setTextColor(Color.WHITE); textSize = 10.5f; setTypeface(null, Typeface.BOLD)
+                          setPadding((7 * dp).toInt(), (5 * dp).toInt(), (7 * dp).toInt(), (5 * dp).toInt())
+                          background = GradientDrawable().apply { setColor(Color.parseColor("#7C3AED")); cornerRadius = 8 * dp }
+                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (4 * dp).toInt() }
                           visibility = if (showingWordsView && currentWordsList.isNotEmpty()) View.VISIBLE else View.GONE
                           setOnClickListener {
                               if (currentWordsList.isNotEmpty()) {
@@ -4022,34 +4010,39 @@ jobs:
                       header.addView(btnSaveWords)
 
                       header.addView(TextView(this).apply {
-                          this.text = if (showingWordsView) "Full" else "Words"; setTextColor(Color.parseColor("#0F172A")); textSize = 11f; setTypeface(null, Typeface.BOLD)
-                          setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt())
-                          background = GradientDrawable().apply { setColor(Color.parseColor("#FDE047")); cornerRadius = 9 * dp }
-                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (5 * dp).toInt() }
+                          this.text = if (showingWordsView) "Full" else "Words"; setTextColor(Color.parseColor("#0F172A")); textSize = 10.5f; setTypeface(null, Typeface.BOLD)
+                          setPadding((7 * dp).toInt(), (5 * dp).toInt(), (7 * dp).toInt(), (5 * dp).toInt())
+                          background = GradientDrawable().apply { setColor(Color.parseColor("#FDE047")); cornerRadius = 8 * dp }
+                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (4 * dp).toInt() }
                           setOnClickListener {
+                              voicePlayer?.stop()
                               if (showingWordsView) {
                                   showingWordsView = false; this.text = "Words"; btnSaveWords.visibility = View.GONE
-                                  tvText.setTextColor(Color.WHITE); tvText.text = formatDisplayText(currentFullTranslation, false)
+                                  renderContent()
                               } else if (currentWordsList.isNotEmpty()) {
                                   showingWordsView = true; this.text = "Full"; btnSaveWords.visibility = View.VISIBLE
-                                  tvText.setTextColor(Color.WHITE); tvText.text = formatDisplayText(currentWordsList, false)
+                                  renderContent()
                               } else {
                                   showingWordsView = true; this.text = "Full"; btnSaveWords.visibility = View.GONE
-                                  tvText.setTextColor(Color.parseColor("#FDE047")); tvText.text = "Extracting important & difficult words..."
+                                  contentContainer.removeAllViews()
+                                  contentContainer.addView(TextView(this@MutarzimAccessibilityService).apply {
+                                      this.text = "Extracting important & difficult words..."
+                                      setTextColor(Color.parseColor("#FDE047")); textSize = 15f; setPadding((4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt())
+                                  })
                                   serviceScope.launch {
                                       val extracted = withContext(Dispatchers.IO) { extractDifficultWords(currentFullTranslation) }
                                       currentWordsList = extracted
-                                      if (showingWordsView) { tvText.setTextColor(Color.WHITE); tvText.text = formatDisplayText(extracted, false); btnSaveWords.visibility = View.VISIBLE }
+                                      if (showingWordsView) { btnSaveWords.visibility = View.VISIBLE; renderContent() }
                                   }
                               }
                           }
                       })
 
                       header.addView(TextView(this).apply {
-                          this.text = "Copy"; setTextColor(Color.WHITE); textSize = 11f; setTypeface(null, Typeface.BOLD)
-                          setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt())
-                          background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 9 * dp }
-                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (5 * dp).toInt() }
+                          this.text = "Copy"; setTextColor(Color.WHITE); textSize = 10.5f; setTypeface(null, Typeface.BOLD)
+                          setPadding((7 * dp).toInt(), (5 * dp).toInt(), (7 * dp).toInt(), (5 * dp).toInt())
+                          background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 8 * dp }
+                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (4 * dp).toInt() }
                           setOnClickListener {
                               val toCopy = if (showingWordsView && currentWordsList.isNotEmpty()) currentWordsList else currentFullTranslation.ifEmpty { text }
                               (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Mutarzim", toCopy))
@@ -4059,15 +4052,102 @@ jobs:
                   }
 
                   header.addView(TextView(this).apply {
-                      this.text = "✕"; setTextColor(Color.WHITE); textSize = 15f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
+                      this.text = "✕"; setTextColor(Color.WHITE); textSize = 14f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
                       background = GradientDrawable().apply { setColor(Color.parseColor("#DC2626")); shape = GradientDrawable.OVAL }
-                      layoutParams = LinearLayout.LayoutParams((30 * dp).toInt(), (30 * dp).toInt())
+                      layoutParams = LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt())
                       setOnClickListener { voicePlayer?.stop(); removeStudyPanel() }
                   })
+
+                  renderContent = {
+                      contentContainer.removeAllViews()
+                      val fullBtn = studyPlayButtons["full_all"]
+                      studyPlayButtons.clear()
+                      if (fullBtn != null) studyPlayButtons["full_all"] = fullBtn
+
+                      if (isLoading) {
+                          contentContainer.addView(TextView(this).apply {
+                              this.text = text; setTextColor(Color.parseColor("#38BDF8")); textSize = 15.5f; setLineSpacing(6f, 1.22f)
+                              setPadding((4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt())
+                          })
+                      } else if (showingWordsView) {
+                          val wordBlocks = currentWordsList.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotEmpty() }
+                          if (wordBlocks.isEmpty()) {
+                              contentContainer.addView(TextView(this).apply { this.text = currentWordsList; setTextColor(Color.WHITE); textSize = 15f })
+                          } else {
+                              wordBlocks.forEachIndexed { idx, blockStr ->
+                                  val playId = "word_$idx"
+                                  val card = LinearLayout(this).apply {
+                                      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP
+                                      setPadding((10 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
+                                      background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 12 * dp }
+                                      layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (8 * dp).toInt() }
+                                  }
+                                  card.addView(TextView(this).apply {
+                                      this.text = formatDisplayText(blockStr, false)
+                                      setTextColor(Color.WHITE); textSize = 15f; setLineSpacing(5f, 1.18f)
+                                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (6 * dp).toInt() }
+                                  })
+                                  val btnWordPlay = TextView(this).apply {
+                                      this.text = "🔊"; textSize = 13f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+                                      background = GradientDrawable().apply { setColor(Color.parseColor("#334155")); cornerRadius = 10 * dp }
+                                      layoutParams = LinearLayout.LayoutParams((34 * dp).toInt(), (34 * dp).toInt())
+                                      setOnClickListener {
+                                          val firstLine = blockStr.split("\n").firstOrNull { it.trim().isNotEmpty() }?.trim() ?: blockStr
+                                          val toSpeak = if (voiceFilterIdx == VOICE_FILTER_UR_AR) firstLine else blockStr
+                                          speakSmart(toSpeak, playId) { activeId -> refreshStudyPlayButtons(activeId) }
+                                      }
+                                  }
+                                  studyPlayButtons[playId] = btnWordPlay
+                                  card.addView(btnWordPlay)
+                                  contentContainer.addView(card)
+                              }
+                          }
+                      } else {
+                          val rawDisplay = currentFullTranslation.ifEmpty { text }
+                          val blocks = parseTranslationBlocks(rawDisplay)
+                          if (blocks.isEmpty()) {
+                              contentContainer.addView(TextView(this).apply {
+                                  this.text = formatDisplayText(rawDisplay, false)
+                                  setTextColor(Color.WHITE); textSize = 15.5f; setLineSpacing(6f, 1.22f)
+                              })
+                          } else {
+                              blocks.forEachIndexed { idx, block ->
+                                  val playId = "sent_$idx"
+                                  val blockDisplayStr = listOf(block.original, block.roman, block.translation).filter { it.isNotBlank() }.joinToString("\n")
+                                  val card = LinearLayout(this).apply {
+                                      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP
+                                      setPadding((10 * dp).toInt(), (9 * dp).toInt(), (8 * dp).toInt(), (9 * dp).toInt())
+                                      background = GradientDrawable().apply { setColor(Color.parseColor("#172033")); cornerRadius = 12 * dp; setStroke((1 * dp).toInt(), Color.parseColor("#273549")) }
+                                      layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (8 * dp).toInt() }
+                                  }
+                                  card.addView(TextView(this).apply {
+                                      this.text = formatDisplayText(blockDisplayStr, false)
+                                      setTextColor(Color.WHITE); textSize = 15.5f; setLineSpacing(5f, 1.2f)
+                                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (6 * dp).toInt() }
+                                  })
+                                  val btnSentPlay = TextView(this).apply {
+                                      this.text = "🔊"; textSize = 13f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+                                      background = GradientDrawable().apply { setColor(Color.parseColor("#334155")); cornerRadius = 10 * dp }
+                                      layoutParams = LinearLayout.LayoutParams((34 * dp).toInt(), (34 * dp).toInt())
+                                      setOnClickListener {
+                                          val toSpeak = extractAudioForBlock(block, voiceFilterIdx)
+                                          speakSmart(toSpeak, playId) { activeId -> refreshStudyPlayButtons(activeId) }
+                                      }
+                                  }
+                                  studyPlayButtons[playId] = btnSentPlay
+                                  card.addView(btnSentPlay)
+                                  contentContainer.addView(card)
+                              }
+                          }
+                      }
+                      refreshStudyPlayButtons(voicePlayer?.getActivePlayId())
+                  }
+
+                  renderContent()
+
                   container.addView(header)
                   container.addView(View(this).apply { setBackgroundColor(Color.parseColor("#334155")); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt()) })
-                  container.addView(makeVoiceChipsRow(dp, 11f).apply { setPadding(0, (8 * dp).toInt(), 0, 0) })
-                            container.addView(ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = (4 * dp).toInt() }; addView(tvText) })
+                  container.addView(ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = (8 * dp).toInt() }; addView(contentContainer) })
 
                   val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, (screenHeight * 0.66f).toInt(), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL }
                   studyPanelView = container; windowManager.addView(container, params)
@@ -4075,10 +4155,10 @@ jobs:
 
               private fun extractDifficultWords(passage: String): String {
                   val prompt = "From the passage below, select 5 to 15 important/difficult vocabulary words for a student.\nFor EACH word, output strictly in 2 lines:\n[Original Word]\n• [English pronunciation if Urdu/Arabic] ➜ [Clear meaning in $targetLang & Bengali]\nLeave one blank line between words. No intro.\n\nPassage:\n$passage"
-                  return ApiKeyManager.callGemini(this, httpClient, null, prompt, temperature = 0.2, maxOutputTokens = 1024).text ?: "Could not extract words."
+                  return ApiKeyManager.callGemini(this, fastHttpClient, null, prompt, forceFastModel = true, temperature = 0.15, maxOutputTokens = 768, maxTotalAttempts = 3).text ?: "Could not extract words."
               }
 
-              private fun removeStudyPanel() { studyPanelView?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }; studyPanelView = null }
+              private fun removeStudyPanel() { studyPlayButtons.clear(); studyPanelView?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }; studyPanelView = null }
 
               override fun onDestroy() {
                   super.onDestroy()
@@ -4130,9 +4210,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v21.1"
+          TAG="v21.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
-            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Male teacher voice, faster translation, Save Settings button with live saved/unsaved status, smooth lag-free keyboard typing, Urdu-Roman-Bangla order, voice content and reading style options."
+            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Male teacher voice (Charon) + instant audio cache, strict Save Settings button, super-fast chat/dictionary translation, and smooth Gboard-grade keyboard typing."
           fi
