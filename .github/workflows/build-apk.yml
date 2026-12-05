@@ -23,6 +23,7 @@ jobs:
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/res/xml
+          mkdir -p app/src/main/assets/fonts
 
           cat << 'EOF' > settings.gradle.kts
           pluginManagement {
@@ -80,8 +81,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 21
-                  versionName = "21.0"
+                  versionCode = 22
+                  versionName = "22.0"
               }
 
               buildTypes {
@@ -367,7 +368,7 @@ jobs:
                           android:paddingTop="4dp"
                           android:paddingRight="10dp"
                           android:paddingBottom="4dp"
-                          android:text="v21.0"
+                          android:text="v22.0"
                           android:textColor="#38BDF8"
                           android:textSize="12sp"
                           android:textStyle="bold" />
@@ -805,7 +806,7 @@ jobs:
                       android:background="#1E293B"
                       android:lineSpacingExtra="5dp"
                       android:padding="14dp"
-                      android:text="What's New in v21.0:\n1. Clear Male Teacher Voice (Charon) + instant cached replay.\n2. Strict Save Settings button that applies changes immediately.\n3. Super-fast chat, dictionary &amp; screen translation.\n4. Professional smooth keyboard typing with zero dead-gap keys &amp; fast two-thumb rollover."
+                      android:text="What's New in v22.0:\n1. Fixed Gboard-style suggestion bar (zero jumping) + compact language switcher &amp; zero key vibration.\n2. Noto Nastaliq Urdu font for Urdu translations.\n3. Rate-limit-free direct in-app GitHub updater with download progress."
                       android:textColor="#94A3B8"
                       android:textSize="12.5sp" />
 
@@ -2182,7 +2183,7 @@ jobs:
                   b.show()
               }
 
-              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "21.0" } catch (_: Exception) { "21.0" }
+              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "22.0" } catch (_: Exception) { "22.0" }
 
               private fun isNewerVersion(remote: String, local: String): Boolean {
                   val r = remote.removePrefix("v").removePrefix("V").split(".").map { it.toIntOrNull() ?: 0 }
@@ -2197,12 +2198,39 @@ jobs:
               private fun checkForGitHubUpdate(manual: Boolean) {
                   if (manual) { btnCheckUpdate.isEnabled = false; tvUpdateStatus.text = "Checking GitHub..."; tvUpdateStatus.setTextColor(Color.parseColor("#38BDF8")) }
                   mainScope.launch {
+                      var failReason = "Network error"
                       val result = withContext(Dispatchers.IO) {
+                          // Stage 1: Direct GitHub redirect check (zero API rate limit!)
+                          try {
+                              val webReq = Request.Builder()
+                                  .url("https://github.com/$GITHUB_REPO/releases/latest")
+                                  .header("User-Agent", "Mozilla/5.0 (Android) Mutarzim-Updater")
+                                  .build()
+                              httpClient.newCall(webReq).execute().use { resp ->
+                                  val finalUrl = resp.request.url.toString()
+                                  if (resp.isSuccessful && finalUrl.contains("/releases/tag/")) {
+                                      val tag = finalUrl.substringAfterLast("/releases/tag/").substringBefore("?").substringBefore("#").trim()
+                                      if (tag.isNotEmpty()) {
+                                          val directApkUrl = "https://github.com/$GITHUB_REPO/releases/download/$tag/Mutarzim.apk"
+                                          return@withContext Triple(tag, directApkUrl, "New Mutarzim $tag update is ready to download and install.")
+                                      }
+                                  } else {
+                                      failReason = "HTTP ${resp.code}"
+                                  }
+                              }
+                          } catch (e: Exception) {
+                              failReason = e.localizedMessage ?: "Network error"
+                          }
+
+                          // Stage 2: GitHub API fallback
                           try {
                               val req = Request.Builder().url("https://api.github.com/repos/$GITHUB_REPO/releases/latest")
                                   .header("Accept", "application/vnd.github+json").header("User-Agent", "Mutarzim-Android").build()
                               httpClient.newCall(req).execute().use { resp ->
-                                  if (!resp.isSuccessful) return@withContext null
+                                  if (!resp.isSuccessful) {
+                                      failReason = "HTTP ${resp.code}"
+                                      return@withContext null
+                                  }
                                   val json = JSONObject(resp.body?.string() ?: return@withContext null)
                                   val tag = json.optString("tag_name", ""); val notes = json.optString("body", "New update available.")
                                   val assets = json.optJSONArray("assets"); var apkUrl = ""
@@ -2210,12 +2238,23 @@ jobs:
                                       val a = assets.getJSONObject(i)
                                       if (a.optString("name", "").endsWith(".apk")) { apkUrl = a.optString("browser_download_url", ""); break }
                                   }
+                                  if (apkUrl.isEmpty() && tag.isNotEmpty()) apkUrl = "https://github.com/$GITHUB_REPO/releases/download/$tag/Mutarzim.apk"
                                   Triple(tag, apkUrl, notes)
                               }
-                          } catch (_: Exception) { null }
+                          } catch (e: Exception) {
+                              failReason = e.localizedMessage ?: "Network error"
+                              null
+                          }
                       }
                       btnCheckUpdate.isEnabled = true
-                      if (result == null) { if (manual) { tvUpdateStatus.text = "Update check failed."; tvUpdateStatus.setTextColor(Color.parseColor("#FBBF24")) }; return@launch }
+                      if (result == null) {
+                          if (manual) {
+                              val hint = if (failReason.contains("404")) " (Check if GitHub repo is Public & Release exists)" else ""
+                              tvUpdateStatus.text = "Update check failed: $failReason$hint"
+                              tvUpdateStatus.setTextColor(Color.parseColor("#FBBF24"))
+                          }
+                          return@launch
+                      }
                       val (remoteTag, apkUrl, notes) = result; val localVer = getCurrentVersionName()
                       if (remoteTag.isNotEmpty() && apkUrl.isNotEmpty() && isNewerVersion(remoteTag, localVer)) {
                           tvUpdateStatus.text = "Update available: $remoteTag (Current: v$localVer)"; tvUpdateStatus.setTextColor(Color.parseColor("#4ADE80"))
@@ -2234,24 +2273,46 @@ jobs:
                   }
                   btnCheckUpdate.isEnabled = false; tvUpdateStatus.text = "Downloading $remoteTag..."; tvUpdateStatus.setTextColor(Color.parseColor("#38BDF8"))
                   mainScope.launch {
+                      var dlErr = "Download failed"
                       val apkFile = withContext(Dispatchers.IO) {
                           try {
-                              httpClient.newCall(Request.Builder().url(apkUrl).build()).execute().use { resp ->
-                                  if (!resp.isSuccessful) return@withContext null
+                              val req = Request.Builder().url(apkUrl).header("User-Agent", "Mozilla/5.0 (Android) Mutarzim-Updater").build()
+                              httpClient.newCall(req).execute().use { resp ->
+                                  if (!resp.isSuccessful) { dlErr = "HTTP ${resp.code}"; return@withContext null }
                                   val body = resp.body ?: return@withContext null
+                                  val total = body.contentLength()
                                   val outFile = File(getExternalFilesDir(null) ?: cacheDir, "Mutarzim-update.apk")
                                   if (outFile.exists()) outFile.delete()
-                                  body.byteStream().use { input -> FileOutputStream(outFile).use { input.copyTo(it) } }
+                                  body.byteStream().use { input ->
+                                      FileOutputStream(outFile).use { output ->
+                                          val buf = ByteArray(16384)
+                                          var copied = 0L
+                                          var lastPct = -1
+                                          while (true) {
+                                              val n = input.read(buf)
+                                              if (n == -1) break
+                                              output.write(buf, 0, n)
+                                              copied += n
+                                              if (total > 0) {
+                                                  val pct = ((copied * 100) / total).toInt().coerceIn(0, 100)
+                                                  if (pct != lastPct && pct % 5 == 0) {
+                                                      lastPct = pct
+                                                      withContext(Dispatchers.Main) { tvUpdateStatus.text = "Downloading $remoteTag... $pct%" }
+                                                  }
+                                              }
+                                          }
+                                      }
+                                  }
                                   outFile
                               }
-                          } catch (_: Exception) { null }
+                          } catch (e: Exception) { dlErr = e.localizedMessage ?: "Download error"; null }
                       }
                       btnCheckUpdate.isEnabled = true
-                      if (apkFile != null && apkFile.exists()) {
+                      if (apkFile != null && apkFile.exists() && apkFile.length() > 100000) {
                           tvUpdateStatus.text = "Launching installer..."; tvUpdateStatus.setTextColor(Color.parseColor("#4ADE80"))
                           val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", apkFile)
                           startActivity(Intent(Intent.ACTION_VIEW).apply { setDataAndType(uri, "application/vnd.android.package-archive"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK) })
-                      } else { tvUpdateStatus.text = "Download failed."; tvUpdateStatus.setTextColor(Color.parseColor("#F87171")) }
+                      } else { tvUpdateStatus.text = "Download failed ($dlErr)."; tvUpdateStatus.setTextColor(Color.parseColor("#F87171")) }
                   }
               }
 
@@ -2299,7 +2360,6 @@ jobs:
           import android.text.InputType
           import android.util.Base64
           import android.view.Gravity
-          import android.view.HapticFeedbackConstants
           import android.view.KeyEvent
           import android.view.MotionEvent
           import android.view.View
@@ -2342,10 +2402,15 @@ jobs:
               private val wordBuffer = StringBuilder()
               private var currentSuggestions: List<String> = emptyList()
               private var suggestionJob: Job? = null
+              private var idleToolbarRow: LinearLayout? = null
+              private var langPickerRow: LinearLayout? = null
+              private var suggestionBarRow: LinearLayout? = null
               private var suggestionScrollView: HorizontalScrollView? = null
               private var suggestionChipRow: LinearLayout? = null
               private var translateBarRow: LinearLayout? = null
               private var rootKeyboardView: LinearLayout? = null
+              private var btnLangPill: TextView? = null
+              private var isLangPickerVisible = false
 
               private var isRecording = false
               private var isProcessing = false
@@ -2420,45 +2485,45 @@ jobs:
                   }
                   rootKeyboardView = root
 
+                  val barHeight = (36 * dp).toInt()
+                  val fixedStripHost = FrameLayout(this).apply {
+                      layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, barHeight).apply { bottomMargin = (5 * dp).toInt() }
+                  }
+
+                  // Layer 1: Idle Toolbar (compact Language Pill + 123 + Tools — zero clutter)
                   val topRow = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                      layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (5 * dp).toInt() }
+                      layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
                   }
-                  val barHeight = (33 * dp).toInt()
-                  langButtons.clear()
+                  idleToolbarRow = topRow
 
-                  fun createLangBtn(langIdx: Int) = TextView(this).apply {
-                      text = langCodes[langIdx]; textSize = 11f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD)
-                      layoutParams = LinearLayout.LayoutParams(0, barHeight, 1f).apply { marginEnd = (3 * dp).toInt() }
+                  val langPill = TextView(this).apply {
+                      text = "${langCodes[selectedLangIdx]} ▾"; textSize = 12f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
+                      layoutParams = LinearLayout.LayoutParams(0, barHeight, 1.35f).apply { marginEnd = (4 * dp).toInt() }
                       setOnClickListener {
                           if (!isRecording && !isProcessing && !isPolishing) {
-                              commitCurrentWord(false); selectedLangIdx = langIdx
-                              isShiftOrAlt = false; isSymbolsPage = false; isNumpadPage = false; isClipboardPage = false
-                              prefs.edit().putInt("voice_lang_idx", langIdx).apply()
-                              updateToolbarUI(dp); rebuildKeyGrid(dp)
+                              isLangPickerVisible = true
+                              updateFixedTopStripMode()
+                              updateToolbarUI(dp)
                           }
                       }
                   }
+                  btnLangPill = langPill; topRow.addView(langPill)
 
                   val numpadBtn = TextView(this).apply {
-                      text = "123"; textSize = 11f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD)
-                      layoutParams = LinearLayout.LayoutParams(0, barHeight, 1.05f).apply { marginEnd = (3 * dp).toInt() }
+                      text = "123"; textSize = 11.5f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD)
+                      layoutParams = LinearLayout.LayoutParams(0, barHeight, 1.0f).apply { marginEnd = (4 * dp).toInt() }
                       setOnClickListener {
                           commitCurrentWord(false); isNumpadPage = !isNumpadPage
                           if (isNumpadPage) { isSymbolsPage = false; isClipboardPage = false }
                           updateToolbarUI(dp); rebuildKeyGrid(dp)
                       }
                   }
-                  btnNumpadToggle = numpadBtn
-
-                  val btnBL = createLangBtn(LANG_BL); val btnEN = createLangBtn(LANG_EN)
-                  val btnUR = createLangBtn(LANG_UR); val btnAR = createLangBtn(LANG_AR)
-                  langButtons.addAll(listOf(btnBL, btnEN, btnUR, btnAR))
-                  topRow.addView(btnBL); topRow.addView(btnEN); topRow.addView(numpadBtn); topRow.addView(btnUR); topRow.addView(btnAR)
+                  btnNumpadToggle = numpadBtn; topRow.addView(numpadBtn)
 
                   val trBtn = TextView(this).apply {
-                      text = "Tr"; textSize = 11f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD)
-                      layoutParams = LinearLayout.LayoutParams((30 * dp).toInt(), barHeight).apply { marginEnd = (3 * dp).toInt() }
+                      text = "Tr"; textSize = 11.5f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD)
+                      layoutParams = LinearLayout.LayoutParams(0, barHeight, 0.9f).apply { marginEnd = (4 * dp).toInt() }
                       setOnClickListener {
                           isTranslateBarVisible = !isTranslateBarVisible
                           translateBarRow?.visibility = if (isTranslateBarVisible) View.VISIBLE else View.GONE
@@ -2468,8 +2533,8 @@ jobs:
                   btnTranslateToggle = trBtn; topRow.addView(trBtn)
 
                   val clipBtn = TextView(this).apply {
-                      text = "📋"; textSize = 13f; gravity = Gravity.CENTER
-                      layoutParams = LinearLayout.LayoutParams((30 * dp).toInt(), barHeight).apply { marginEnd = (3 * dp).toInt() }
+                      text = "📋"; textSize = 13.5f; gravity = Gravity.CENTER
+                      layoutParams = LinearLayout.LayoutParams(0, barHeight, 0.9f).apply { marginEnd = (4 * dp).toInt() }
                       setOnClickListener {
                           commitCurrentWord(false); captureCurrentClipboard(); isClipboardPage = !isClipboardPage
                           if (isClipboardPage) { isNumpadPage = false; isSymbolsPage = false }
@@ -2480,8 +2545,8 @@ jobs:
 
                   val polishBtn = ImageView(this).apply {
                       setImageResource(R.drawable.ic_polish_modern); scaleType = ImageView.ScaleType.CENTER_INSIDE
-                      val pad = (5 * dp).toInt(); setPadding(pad, pad, pad, pad)
-                      layoutParams = LinearLayout.LayoutParams((30 * dp).toInt(), barHeight).apply { marginEnd = (3 * dp).toInt() }
+                      val pad = (6 * dp).toInt(); setPadding(pad, pad, pad, pad)
+                      layoutParams = LinearLayout.LayoutParams(0, barHeight, 0.9f).apply { marginEnd = (4 * dp).toInt() }
                       background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 8 * dp; setStroke((1 * dp).toInt(), Color.parseColor("#FDE047")) }
                       setOnClickListener { polishCurrentInputText() }
                   }
@@ -2489,20 +2554,72 @@ jobs:
 
                   val micBtn = ImageView(this).apply {
                       setImageResource(R.drawable.ic_mic_modern); scaleType = ImageView.ScaleType.CENTER_INSIDE
-                      val pad = (5 * dp).toInt(); setPadding(pad, pad, pad, pad)
-                      layoutParams = LinearLayout.LayoutParams((34 * dp).toInt(), barHeight).apply { marginEnd = (3 * dp).toInt() }
+                      val pad = (6 * dp).toInt(); setPadding(pad, pad, pad, pad)
+                      layoutParams = LinearLayout.LayoutParams(0, barHeight, 1.05f).apply { marginEnd = (4 * dp).toInt() }
                       setOnClickListener { toggleRecording(dp) }
                   }
                   btnMic = micBtn; topRow.addView(micBtn)
 
                   topRow.addView(ImageView(this).apply {
                       setImageResource(R.drawable.ic_globe_modern); scaleType = ImageView.ScaleType.CENTER_INSIDE
-                      val pad = (5 * dp).toInt(); setPadding(pad, pad, pad, pad)
-                      layoutParams = LinearLayout.LayoutParams((28 * dp).toInt(), barHeight)
+                      val pad = (6 * dp).toInt(); setPadding(pad, pad, pad, pad)
+                      layoutParams = LinearLayout.LayoutParams(0, barHeight, 0.85f)
                       background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 8 * dp }
                       setOnClickListener { (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() }
                   })
-                  root.addView(topRow)
+                  fixedStripHost.addView(topRow)
+
+                  // Layer 2: Inline Language Picker Strip (replaces top bar in-place, zero height jump!)
+                  val pickerRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
+                      layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+                  }
+                  langPickerRow = pickerRow
+                  langButtons.clear()
+                  val pickerLabels = listOf("BL বাংলা", "EN Eng", "UR اردو", "AR عربي")
+                  for (idx in pickerLabels.indices) {
+                      val lb = TextView(this).apply {
+                          text = pickerLabels[idx]; textSize = 11.5f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD)
+                          layoutParams = LinearLayout.LayoutParams(0, barHeight, 1f).apply { marginEnd = (4 * dp).toInt() }
+                          setOnClickListener {
+                              commitCurrentWord(false); selectedLangIdx = idx
+                              isShiftOrAlt = false; isCapsLock = false; isSymbolsPage = false; isNumpadPage = false; isClipboardPage = false; isLangPickerVisible = false
+                              prefs.edit().putInt("voice_lang_idx", idx).apply()
+                              updateFixedTopStripMode(); updateToolbarUI(dp); rebuildKeyGrid(dp)
+                          }
+                      }
+                      langButtons.add(lb); pickerRow.addView(lb)
+                  }
+                  pickerRow.addView(TextView(this).apply {
+                      text = "✕"; textSize = 13f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#F87171"))
+                      background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 8 * dp }
+                      layoutParams = LinearLayout.LayoutParams((32 * dp).toInt(), barHeight)
+                      setOnClickListener { isLangPickerVisible = false; updateFixedTopStripMode() }
+                  })
+                  fixedStripHost.addView(pickerRow)
+
+                  // Layer 3: Gboard-Style Fixed Word Suggestion Strip (swaps inside the exact same 36dp strip — ZERO jumping!)
+                  val sugBar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
+                      layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+                  }
+                  suggestionBarRow = sugBar
+                  sugBar.addView(TextView(this).apply {
+                      text = "◀"; textSize = 12f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#94A3B8"))
+                      background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 8 * dp }
+                      layoutParams = LinearLayout.LayoutParams((30 * dp).toInt(), barHeight).apply { marginEnd = (5 * dp).toInt() }
+                      setOnClickListener { commitCurrentWord(false) }
+                  })
+                  val scrollStrip = HorizontalScrollView(this).apply {
+                      isHorizontalScrollBarEnabled = false
+                      layoutParams = LinearLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT, 1f)
+                  }
+                  val chipRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                  scrollStrip.addView(chipRow); suggestionScrollView = scrollStrip; suggestionChipRow = chipRow
+                  sugBar.addView(scrollStrip)
+                  fixedStripHost.addView(sugBar)
+
+                  root.addView(fixedStripHost)
 
                   val trRow = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
@@ -2525,13 +2642,6 @@ jobs:
                   }
                   translateBarRow = trRow; root.addView(trRow)
 
-                  val scrollStrip = HorizontalScrollView(this).apply {
-                      isHorizontalScrollBarEnabled = false; visibility = View.GONE
-                      layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (5 * dp).toInt() }
-                  }
-                  val chipRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                  scrollStrip.addView(chipRow); suggestionScrollView = scrollStrip; suggestionChipRow = chipRow; root.addView(scrollStrip)
-
                   val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                   keysContainer = grid; root.addView(grid)
 
@@ -2542,7 +2652,7 @@ jobs:
               override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
                   super.onStartInputView(info, restarting)
                   PersonalDictionaryManager.invalidateCache(); captureCurrentClipboard()
-                  suggestionJob?.cancel(); wordBuffer.clear(); currentSuggestions = emptyList(); suggestionScrollView?.visibility = View.GONE
+                  suggestionJob?.cancel(); wordBuffer.clear(); currentSuggestions = emptyList(); isLangPickerVisible = false; updateFixedTopStripMode()
                   val dp = resources.displayMetrics.density
                   val inputClass = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
                   val wantsNumeric = (inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE)
@@ -2555,7 +2665,7 @@ jobs:
               override fun onFinishInputView(finishingInput: Boolean) {
                   super.onFinishInputView(finishingInput)
                   suggestionJob?.cancel(); dismissKeyPreviewNow(); wordBuffer.clear(); currentSuggestions = emptyList()
-                  suggestionScrollView?.visibility = View.GONE; isTranslateBarVisible = false; translateBarRow?.visibility = View.GONE; isClipboardPage = false
+                  isLangPickerVisible = false; updateFixedTopStripMode(); isTranslateBarVisible = false; translateBarRow?.visibility = View.GONE; isClipboardPage = false
               }
 
               private fun liveTranslateInputText(targetLangDesc: String, shortLabel: String) {
@@ -2667,10 +2777,17 @@ jobs:
                   try { if (keyPreviewPopup?.isShowing == true) keyPreviewPopup?.dismiss() } catch (_: Exception) {}
               }
 
+              private fun updateFixedTopStripMode() {
+                  val showSug = wordBuffer.isNotEmpty() && currentSuggestions.isNotEmpty()
+                  suggestionBarRow?.visibility = if (showSug) View.VISIBLE else View.GONE
+                  langPickerRow?.visibility = if (!showSug && isLangPickerVisible) View.VISIBLE else View.GONE
+                  idleToolbarRow?.visibility = if (!showSug && !isLangPickerVisible) View.VISIBLE else View.GONE
+              }
+
               private fun updateSuggestionStrip() {
-                  val scroll = suggestionScrollView ?: return; val row = suggestionChipRow ?: return
+                  val row = suggestionChipRow ?: return
                   suggestionJob?.cancel()
-                  if (wordBuffer.isEmpty()) { currentSuggestions = emptyList(); row.removeAllViews(); scroll.visibility = View.GONE; return }
+                  if (wordBuffer.isEmpty()) { currentSuggestions = emptyList(); row.removeAllViews(); updateFixedTopStripMode(); return }
                   val raw = wordBuffer.toString(); val langSnap = selectedLangIdx
                   val personal = PersonalDictionaryManager.findPrefixMatches(this, raw, 3)
                   val instant = when (langSnap) {
@@ -2694,7 +2811,7 @@ jobs:
               private fun renderSuggestionChips(suggestions: List<String>, langIdx: Int, raw: String) {
                   val scroll = suggestionScrollView ?: return; val row = suggestionChipRow ?: return; val dp = resources.displayMetrics.density
                   currentSuggestions = suggestions; row.removeAllViews()
-                  if (suggestions.isEmpty()) { scroll.visibility = View.GONE; return }
+                  if (suggestions.isEmpty()) { updateFixedTopStripMode(); return }
                   if (langIdx == LANG_BL) currentInputConnection?.setComposingText(suggestions[0], 1) else if (langIdx == LANG_EN) currentInputConnection?.setComposingText(raw, 1)
                   for (i in suggestions.indices) {
                       val cand = suggestions[i]; val primary = (i == 0)
@@ -2707,11 +2824,11 @@ jobs:
                           setOnClickListener { commitSpecificWord(cand, true) }
                       })
                   }
-                  scroll.visibility = View.VISIBLE; scroll.scrollTo(0, 0)
+                  updateFixedTopStripMode(); scroll.scrollTo(0, 0)
               }
 
               private fun commitSpecificWord(chosen: String, addSpace: Boolean) {
-                  suggestionJob?.cancel(); wordBuffer.clear(); currentSuggestions = emptyList(); suggestionScrollView?.visibility = View.GONE
+                  suggestionJob?.cancel(); wordBuffer.clear(); currentSuggestions = emptyList(); updateFixedTopStripMode()
                   currentInputConnection?.commitText(if (addSpace) "$chosen " else chosen, 1)
               }
 
@@ -2726,7 +2843,7 @@ jobs:
               private fun performSingleBackspace() {
                   if (wordBuffer.isNotEmpty()) {
                       wordBuffer.deleteCharAt(wordBuffer.length - 1)
-                      if (wordBuffer.isEmpty()) { suggestionJob?.cancel(); currentInputConnection?.setComposingText("", 1); currentSuggestions = emptyList(); suggestionScrollView?.visibility = View.GONE }
+                      if (wordBuffer.isEmpty()) { suggestionJob?.cancel(); currentInputConnection?.setComposingText("", 1); currentSuggestions = emptyList(); updateFixedTopStripMode() }
                       else updateSuggestionStrip()
                   } else {
                       val ic = currentInputConnection ?: return
@@ -2829,7 +2946,6 @@ jobs:
                               layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
                           })
                           shiftWrap.setOnClickListener {
-                              shiftWrap.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                               if (isSymbolsPage) { isSymbolsPage = false; isNumpadPage = true; isCapsLock = false; updateToolbarUI(dp); rebuildKeyGrid(dp) }
                               else if (selectedLangIdx == LANG_BL || selectedLangIdx == LANG_EN) {
                                   val now = System.currentTimeMillis()
@@ -2877,7 +2993,6 @@ jobs:
                                   activeKeyCommitAction = null
                                   activeKeyCancelAction = null
                                   visualKey.background = secBg
-                                  touchCell.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                   showKeyPreview(touchCell, sec, true)
                                   commitCurrentWord(false)
                                   currentInputConnection?.commitText(sec, 1)
@@ -2915,7 +3030,6 @@ jobs:
                                       activeKeyCancelAction = cancelKey
                                       longTriggered = false; committed = false; cancelled = false
                                       visualKey.background = blinkBg
-                                      v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                       showKeyPreview(v, ch, false)
                                       if (sec != null) { uiHandler.removeCallbacks(lpRun); uiHandler.postDelayed(lpRun, 340L) }
                                       true
@@ -2964,7 +3078,7 @@ jobs:
                           bsWrap.addView(bsVisual)
                           bsWrap.setOnTouchListener { v, e ->
                               when (e.action) {
-                                  MotionEvent.ACTION_DOWN -> { activeKeyCommitAction?.invoke(); activeKeyCommitAction = null; activeKeyCancelAction = null; bsVisual.alpha = 0.65f; v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); performSingleBackspace(); uiHandler.removeCallbacks(repeatBackspaceRunnable); uiHandler.postDelayed(repeatBackspaceRunnable, 350L); true }
+                                  MotionEvent.ACTION_DOWN -> { activeKeyCommitAction?.invoke(); activeKeyCommitAction = null; activeKeyCancelAction = null; bsVisual.alpha = 0.65f; performSingleBackspace(); uiHandler.removeCallbacks(repeatBackspaceRunnable); uiHandler.postDelayed(repeatBackspaceRunnable, 350L); true }
                                   MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { bsVisual.alpha = 1f; uiHandler.removeCallbacks(repeatBackspaceRunnable); true }
                                   else -> false
                               }
@@ -3024,6 +3138,12 @@ jobs:
               }
 
               private fun updateToolbarUI(dp: Float) {
+                  btnLangPill?.apply {
+                      text = "${langCodes[selectedLangIdx]} ▾"
+                      val active = (!isNumpadPage && !isClipboardPage)
+                      setTextColor(if (active) Color.WHITE else Color.parseColor("#94A3B8"))
+                      background = GradientDrawable().apply { setColor(Color.parseColor(if (active) "#4F46E5" else "#1E293B")); cornerRadius = 8 * dp; if (active) setStroke((1.2f * dp).toInt(), Color.parseColor("#38BDF8")) }
+                  }
                   for (i in langButtons.indices) {
                       val selected = (!isNumpadPage && !isClipboardPage && i == selectedLangIdx)
                       langButtons[i].apply {
@@ -3138,7 +3258,9 @@ jobs:
           import android.os.*
           import android.text.SpannableStringBuilder
           import android.text.Spanned
+          import android.text.TextPaint
           import android.text.style.ForegroundColorSpan
+          import android.text.style.MetricAffectingSpan
           import android.text.style.StyleSpan
           import android.util.Base64
           import android.view.*
@@ -3174,8 +3296,14 @@ jobs:
                   val translation: String
               )
 
+              private class UrduFontSpan(private val tf: Typeface) : MetricAffectingSpan() {
+                  override fun updateDrawState(tp: TextPaint) { tp.typeface = tf }
+                  override fun updateMeasureState(tp: TextPaint) { tp.typeface = tf }
+              }
+
               private lateinit var windowManager: WindowManager
               private var voicePlayer: TeacherVoicePlayer? = null
+              private var urduNastaliqTypeface: Typeface? = null
 
               private var floatingIconView: ImageView? = null
               private var iconParams: WindowManager.LayoutParams? = null
@@ -3226,6 +3354,7 @@ jobs:
                   val m = resources.displayMetrics
                   screenWidth = m.widthPixels; screenHeight = m.heightPixels; iconSizePx = (52 * m.density).toInt(); dockY = screenHeight / 3
                   voicePlayer = TeacherVoicePlayer(this)
+                  urduNastaliqTypeface = try { Typeface.createFromAsset(assets, "fonts/NotoNastaliqUrdu-Regular.ttf") } catch (_: Exception) { null }
                   if (getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE).getBoolean("lens_enabled", true)) reloadConfigAndShow()
               }
 
@@ -3540,10 +3669,20 @@ jobs:
 
               private fun formatDictionaryText(raw: String): CharSequence {
                   val ssb = SpannableStringBuilder(); val lines = raw.split("\n")
+                  var inUrduSection = false
                   for (i in lines.indices) {
                       val line = lines[i]; val t = line.trim(); val s = ssb.length; ssb.append(line); val e = ssb.length
-                      if (t.endsWith(":") && !t.startsWith("•")) { ssb.setSpan(ForegroundColorSpan(Color.parseColor("#38BDF8")), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); ssb.setSpan(StyleSpan(Typeface.BOLD), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
-                      else if (t.startsWith("•")) ssb.setSpan(ForegroundColorSpan(Color.WHITE), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                      if (t.endsWith(":") && !t.startsWith("•")) {
+                          inUrduSection = t.contains("Urdu", ignoreCase = true)
+                          ssb.setSpan(ForegroundColorSpan(Color.parseColor("#38BDF8")), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                          ssb.setSpan(StyleSpan(Typeface.BOLD), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                      } else if (t.startsWith("•")) {
+                          ssb.setSpan(ForegroundColorSpan(Color.WHITE), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                          if (inUrduSection && urduNastaliqTypeface != null) {
+                              val dashIdx = line.indexOf("—").takeIf { it > 0 } ?: line.length
+                              if (dashIdx > 1) ssb.setSpan(UrduFontSpan(urduNastaliqTypeface!!), s, s + dashIdx, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                          }
+                      }
                       if (i < lines.lastIndex) ssb.append("\n")
                   }
                   return ssb
@@ -3551,6 +3690,11 @@ jobs:
 
               private data class FoundTextNode(val text: String, val bounds: Rect)
               private fun containsArabicOrUrdu(text: String): Boolean = text.any { it in '\u0600'..'\u06FF' || it in '\u0750'..'\u077F' || it in '\u08A0'..'\u08FF' }
+              private fun isUrduScriptLine(line: String): Boolean {
+                  if (!containsArabicOrUrdu(line)) return false
+                  val urduChars = charArrayOf('پ', 'چ', 'ژ', 'گ', 'ٹ', 'ڈ', 'ڑ', 'ں', 'ے', 'ہ', 'ھ', 'ی', 'ک', '۔')
+                  return line.any { it in urduChars } || targetLang == "Urdu"
+              }
 
               private fun findTextNodeAt(x: Int, y: Int): FoundTextNode? {
                   val nearRadius = (90 * resources.displayMetrics.density).toDouble()
@@ -3880,7 +4024,7 @@ jobs:
               }
 
               private fun formatDisplayText(rawText: String, isLoading: Boolean): CharSequence {
-                  if (isLoading || (!rawText.contains("➜") && !rawText.contains("•"))) return rawText
+                  if (isLoading) return rawText
                   val ssb = SpannableStringBuilder(); val lines = rawText.split("\n")
                   for (i in lines.indices) {
                       val l = lines[i]; val t = l.trim(); val s = ssb.length; ssb.append(l); val e = ssb.length
@@ -3888,6 +4032,9 @@ jobs:
                           t.startsWith("➜") -> ssb.setSpan(ForegroundColorSpan(Color.WHITE), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                           t.startsWith("•") -> ssb.setSpan(ForegroundColorSpan(Color.parseColor("#FDE047")), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                           t.isNotEmpty() -> ssb.setSpan(ForegroundColorSpan(Color.parseColor("#93C5FD")), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                      }
+                      if (urduNastaliqTypeface != null && isUrduScriptLine(t)) {
+                          ssb.setSpan(UrduFontSpan(urduNastaliqTypeface!!), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                       }
                       if (i < lines.lastIndex) ssb.append("\n")
                   }
@@ -4168,6 +4315,12 @@ jobs:
           }
           EOF
 
+      - name: Bundle Noto Nastaliq Urdu Font
+        run: |
+          mkdir -p app/src/main/assets/fonts
+          curl -fsSL "https://raw.githubusercontent.com/googlefonts/noto-fonts/main/hinted/ttf/NotoNastaliqUrdu/NotoNastaliqUrdu-Regular.ttf" -o app/src/main/assets/fonts/NotoNastaliqUrdu-Regular.ttf || \
+          curl -fsSL "https://raw.githubusercontent.com/harfbuzz/harfbuzz-monster-fonts/main/NotoNastaliqUrdu-Regular.ttf" -o app/src/main/assets/fonts/NotoNastaliqUrdu-Regular.ttf || true
+
       - name: Decode Permanent Keystore
         env:
           KEYSTORE_B64: ${{ secrets.MUTARZIM_KEYSTORE_BASE64 }}
@@ -4210,9 +4363,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v21.0"
+          TAG="v22.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
-            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Male teacher voice (Charon) + instant audio cache, strict Save Settings button, super-fast chat/dictionary translation, and smooth Gboard-grade keyboard typing."
+            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Fixed Gboard-style suggestion bar (zero jumping) + zero vibration, Noto Nastaliq Urdu font, and direct rate-limit-free in-app updater."
           fi
