@@ -80,8 +80,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 21
-                  versionName = "21.0"
+                  versionCode = 22
+                  versionName = "21.1"
               }
 
               buildTypes {
@@ -367,7 +367,7 @@ jobs:
                           android:paddingTop="4dp"
                           android:paddingRight="10dp"
                           android:paddingBottom="4dp"
-                          android:text="v21.0"
+                          android:text="v21.1"
                           android:textColor="#38BDF8"
                           android:textSize="12sp"
                           android:textStyle="bold" />
@@ -832,7 +832,7 @@ jobs:
                       android:background="#1E293B"
                       android:lineSpacingExtra="5dp"
                       android:padding="14dp"
-                      android:text="What's New in v21.0:\n1. Male teacher voice (Gemini Charon) + deeper offline voice.\n2. Faster translation: quick-chat runs in parallel, connection warm-up, AI thinking turned off.\n3. 💾 Save Settings button with a live Saved / Unsaved status.\n4. Smooth keyboard: fixed suggestion bar, no lag after tapping in the middle of text, faster dictionary and suggestions.\n5. Order Urdu ➜ Roman ➜ Bangla, voice content and reading style options."
+                      android:text="What's New in v21.1:\n0. Fixed: drag/screen translation "invalid argument" error.\n1. Male teacher voice (Gemini Charon) + deeper offline voice.\n2. Faster translation: quick-chat runs in parallel, connection warm-up, AI thinking turned off.\n3. 💾 Save Settings button with a live Saved / Unsaved status.\n4. Smooth keyboard: fixed suggestion bar, no lag after tapping in the middle of text, faster dictionary and suggestions.\n5. Order Urdu ➜ Roman ➜ Bangla, voice content and reading style options."
                       android:textColor="#94A3B8"
                       android:textSize="12.5sp" />
 
@@ -1416,7 +1416,7 @@ jobs:
                       val until = System.currentTimeMillis() + coolMs
                       if (model == MODEL_FAST) obj.put("cool_fast", until) else obj.put("cool_qual", until)
                   } else if ((httpCode == 400 || httpCode == 401 || httpCode == 403) &&
-                      (lower.contains("api key") || lower.contains("invalid") || lower.contains("permission"))) {
+                      (lower.contains("api key") || lower.contains("api_key") || lower.contains("permission"))) {
                       obj.put("invalid", true)
                   }
                   stats.put(id, obj)
@@ -1501,7 +1501,7 @@ jobs:
                                               return GeminiResult(out, "", idx, model)
                                           } else {
                                               lastErr = try { JSONObject(respStr).getJSONObject("error").getString("message") } catch (_: Exception) { "HTTP ${resp.code}" }
-                                              if (resp.code == 400 && thinkingCfgOk && lastErr.contains("thinking", true)) {
+                                              if (resp.code == 400 && thinkingCfgOk) {
                                                   // This model does not accept the thinking option: switch it off once and retry at once.
                                                   thinkingCfgOk = false; redo = true
                                               } else {
@@ -2459,7 +2459,7 @@ jobs:
                   b.show()
               }
 
-              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "21.0" } catch (_: Exception) { "21.0" }
+              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "21.1" } catch (_: Exception) { "21.1" }
 
               private fun isNewerVersion(remote: String, local: String): Boolean {
                   val r = remote.removePrefix("v").removePrefix("V").split(".").map { it.toIntOrNull() ?: 0 }
@@ -4130,7 +4130,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v21.0"
+          TAG="v21.1"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
