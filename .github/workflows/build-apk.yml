@@ -5060,7 +5060,7 @@ jobs:
                   box.addView(topRow)
 
                   val tvBody = TextView(this).apply {
-                      text = "Looking up "$word"..."; setTextColor(Color.parseColor("#38BDF8")); textSize = 14f; setLineSpacing(4f, 1.2f)
+                      text = "Looking up \"$word\"..."; setTextColor(Color.parseColor("#38BDF8")); textSize = 14f; setLineSpacing(4f, 1.2f)
                   }
                   box.addView(tvBody)
 
