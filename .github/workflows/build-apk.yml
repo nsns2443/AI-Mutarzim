@@ -81,8 +81,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 25
-                  versionName = "25.0"
+                  versionCode = 26
+                  versionName = "26.0"
               }
 
               buildTypes {
@@ -342,318 +342,184 @@ jobs:
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:orientation="vertical"
-                  android:padding="22dp">
+                  android:padding="20dp">
 
+                  <!-- Top Header Bar with Three-Dot Settings Menu -->
                   <LinearLayout
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
                       android:gravity="center_vertical"
                       android:orientation="horizontal">
 
-                      <TextView
+                      <LinearLayout
                           android:layout_width="0dp"
                           android:layout_height="wrap_content"
                           android:layout_weight="1"
-                          android:text="Mutarzim"
-                          android:textColor="#FFFFFF"
-                          android:textSize="30sp"
-                          android:textStyle="bold" />
+                          android:orientation="vertical">
 
-                      <TextView
-                          android:id="@+id/tvVersion"
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
-                          android:background="#1E293B"
-                          android:paddingLeft="10dp"
-                          android:paddingTop="4dp"
-                          android:paddingRight="10dp"
-                          android:paddingBottom="4dp"
-                          android:text="v25.0"
-                          android:textColor="#38BDF8"
-                          android:textSize="12sp"
-                          android:textStyle="bold" />
-                  </LinearLayout>
-
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="4dp"
-                      android:layout_marginBottom="16dp"
-                      android:text="Book &amp; Chat Translator + 4-Way Dictionary + Smart Keyboard"
-                      android:textColor="#94A3B8"
-                      android:textSize="13sp" />
-
-                  <TextView
-                      android:id="@+id/tvStatus"
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:layout_marginBottom="16dp"
-                      android:background="#1E293B"
-                      android:padding="12dp"
-                      android:text="Lens Service: Checking..."
-                      android:textColor="#38BDF8"
-                      android:textSize="13sp"
-                      android:textStyle="bold" />
-
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="Gemini API Keys (One per line for automatic rotation)"
-                      android:textColor="#E2E8F0"
-                      android:textSize="13.5sp"
-                      android:textStyle="bold" />
-
-                  <EditText
-                      android:id="@+id/etApiKey"
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="8dp"
-                      android:background="#1E293B"
-                      android:gravity="top|start"
-                      android:hint="Paste Gemini API Key(s) here (one per line)..."
-                      android:inputType="textMultiLine|textNoSuggestions"
-                      android:minLines="3"
-                      android:maxLines="6"
-                      android:scrollbars="vertical"
-                      android:padding="12dp"
-                      android:textColor="#FFFFFF"
-                      android:textColorHint="#64748B"
-                      android:textSize="13sp" />
-
-                  <LinearLayout
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="12dp"
-                      android:background="#1E293B"
-                      android:orientation="vertical"
-                      android:padding="12dp">
-
-                      <LinearLayout
-                          android:layout_width="match_parent"
-                          android:layout_height="wrap_content"
-                          android:gravity="center_vertical"
-                          android:orientation="horizontal">
-
-                          <TextView
-                              android:layout_width="0dp"
-                              android:layout_height="wrap_content"
-                              android:layout_weight="1"
-                              android:text="API Quota &amp; Key Rotation"
-                              android:textColor="#38BDF8"
-                              android:textSize="13.5sp"
-                              android:textStyle="bold" />
-
-                          <TextView
-                              android:id="@+id/btnRefreshApi"
+                          <LinearLayout
                               android:layout_width="wrap_content"
                               android:layout_height="wrap_content"
-                              android:layout_marginEnd="6dp"
-                              android:background="#334155"
-                              android:paddingLeft="8dp"
-                              android:paddingTop="4dp"
-                              android:paddingRight="8dp"
-                              android:paddingBottom="4dp"
-                              android:text="Refresh"
-                              android:textColor="#E2E8F0"
-                              android:textSize="11sp"
-                              android:textStyle="bold" />
+                              android:gravity="center_vertical"
+                              android:orientation="horizontal">
+
+                              <TextView
+                                  android:layout_width="wrap_content"
+                                  android:layout_height="wrap_content"
+                                  android:text="Mutarzim"
+                                  android:textColor="#FFFFFF"
+                                  android:textSize="28sp"
+                                  android:textStyle="bold" />
+
+                              <TextView
+                                  android:id="@+id/tvVersion"
+                                  android:layout_width="wrap_content"
+                                  android:layout_height="wrap_content"
+                                  android:layout_marginStart="8dp"
+                                  android:background="#1E293B"
+                                  android:paddingLeft="8dp"
+                                  android:paddingTop="3dp"
+                                  android:paddingRight="8dp"
+                                  android:paddingBottom="3dp"
+                                  android:text="v26.0"
+                                  android:textColor="#38BDF8"
+                                  android:textSize="11.5sp"
+                                  android:textStyle="bold" />
+                          </LinearLayout>
 
                           <TextView
-                              android:id="@+id/btnResetApiStats"
                               android:layout_width="wrap_content"
                               android:layout_height="wrap_content"
-                              android:background="#334155"
-                              android:paddingLeft="8dp"
-                              android:paddingTop="4dp"
-                              android:paddingRight="8dp"
-                              android:paddingBottom="4dp"
-                              android:text="Reset"
-                              android:textColor="#F87171"
-                              android:textSize="11sp"
-                              android:textStyle="bold" />
+                              android:layout_marginTop="2dp"
+                              android:text="Instant Chat Lens • Study Translator • Smart Keyboard"
+                              android:textColor="#94A3B8"
+                              android:textSize="12sp" />
                       </LinearLayout>
 
                       <TextView
-                          android:id="@+id/tvApiSummary"
+                          android:id="@+id/btnMenuDots"
+                          android:layout_width="42dp"
+                          android:layout_height="42dp"
+                          android:background="#1E293B"
+                          android:gravity="center"
+                          android:text="⋮"
+                          android:textColor="#FFFFFF"
+                          android:textSize="22sp"
+                          android:textStyle="bold" />
+                  </LinearLayout>
+
+                  <!-- Clean Status & Active Config Card -->
+                  <LinearLayout
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="16dp"
+                      android:background="#1E293B"
+                      android:orientation="vertical"
+                      android:padding="14dp">
+
+                      <TextView
+                          android:id="@+id/tvStatus"
                           android:layout_width="match_parent"
                           android:layout_height="wrap_content"
-                          android:layout_marginTop="6dp"
-                          android:text="Active: Checking..."
-                          android:textColor="#4ADE80"
-                          android:textSize="12sp"
+                          android:text="Lens Service: Checking..."
+                          android:textColor="#38BDF8"
+                          android:textSize="13.5sp"
                           android:textStyle="bold" />
 
                       <TextView
-                          android:id="@+id/tvApiTotals"
+                          android:id="@+id/tvMicStatus"
                           android:layout_width="match_parent"
                           android:layout_height="wrap_content"
-                          android:layout_marginTop="2dp"
-                          android:layout_marginBottom="8dp"
-                          android:text="Today: 0 used"
+                          android:layout_marginTop="4dp"
+                          android:text="Mic Permission: Checking..."
                           android:textColor="#94A3B8"
-                          android:textSize="11.5sp" />
+                          android:textSize="12sp" />
 
-                      <LinearLayout
-                          android:id="@+id/llApiKeysStatus"
+                      <TextView
+                          android:id="@+id/tvActiveConfig"
                           android:layout_width="match_parent"
                           android:layout_height="wrap_content"
-                          android:orientation="vertical" />
+                          android:layout_marginTop="8dp"
+                          android:text="Target: Bengali • Chat: Instant • Voice: UR/AR Only"
+                          android:textColor="#E2E8F0"
+                          android:textSize="12sp" />
+
+                      <TextView
+                          android:id="@+id/tvApiQuickSummary"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="4dp"
+                          android:text="API Keys: Tap ⋮ -> Settings to configure"
+                          android:textColor="#4ADE80"
+                          android:textSize="11.5sp" />
                   </LinearLayout>
 
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="14dp"
-                      android:text="Default Translation Target Language"
-                      android:textColor="#E2E8F0"
-                      android:textSize="14sp"
-                      android:textStyle="bold" />
-
-                  <Spinner
-                      android:id="@+id/spinnerLang"
-                      android:layout_width="match_parent"
-                      android:layout_height="46dp"
-                      android:layout_marginTop="6dp"
-                      android:background="#1E293B"
-                      android:padding="8dp" />
-
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="12dp"
-                      android:text="Translation Mode"
-                      android:textColor="#E2E8F0"
-                      android:textSize="14sp"
-                      android:textStyle="bold" />
-
-                  <Spinner
-                      android:id="@+id/spinnerMode"
-                      android:layout_width="match_parent"
-                      android:layout_height="46dp"
-                      android:layout_marginTop="6dp"
-                      android:background="#1E293B"
-                      android:padding="8dp" />
-
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="12dp"
-                      android:text="Book &amp; Voice Quality / Speed"
-                      android:textColor="#E2E8F0"
-                      android:textSize="14sp"
-                      android:textStyle="bold" />
-
-                  <Spinner
-                      android:id="@+id/spinnerModel"
-                      android:layout_width="match_parent"
-                      android:layout_height="46dp"
-                      android:layout_marginTop="6dp"
-                      android:background="#1E293B"
-                      android:padding="8dp" />
-
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="12dp"
-                      android:text="Audio Pronunciation Engine"
-                      android:textColor="#E2E8F0"
-                      android:textSize="14sp"
-                      android:textStyle="bold" />
-
-                  <Spinner
-                      android:id="@+id/spinnerVoiceEngine"
-                      android:layout_width="match_parent"
-                      android:layout_height="46dp"
-                      android:layout_marginTop="6dp"
-                      android:background="#1E293B"
-                      android:padding="8dp" />
-
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="12dp"
-                      android:text="Voice Read Mode (UR/AR Only or Both)"
-                      android:textColor="#E2E8F0"
-                      android:textSize="14sp"
-                      android:textStyle="bold" />
-
-                  <Spinner
-                      android:id="@+id/spinnerVoiceFilter"
-                      android:layout_width="match_parent"
-                      android:layout_height="46dp"
-                      android:layout_marginTop="6dp"
-                      android:background="#1E293B"
-                      android:padding="8dp" />
-
-                  <Button
-                      android:id="@+id/btnSaveSettings"
-                      android:layout_width="match_parent"
-                      android:layout_height="48dp"
-                      android:layout_marginTop="14dp"
-                      android:backgroundTint="#059669"
-                      android:text="Save Settings"
-                      android:textAllCaps="false"
-                      android:textColor="#FFFFFF"
-                      android:textSize="14.5sp"
-                      android:textStyle="bold" />
-
+                  <!-- Primary Floating Lens Controls -->
                   <Button
                       android:id="@+id/btnStart"
                       android:layout_width="match_parent"
-                      android:layout_height="52dp"
-                      android:layout_marginTop="18dp"
+                      android:layout_height="54dp"
+                      android:layout_marginTop="16dp"
                       android:backgroundTint="#4F46E5"
                       android:text="Activate Floating Lens"
                       android:textAllCaps="false"
                       android:textColor="#FFFFFF"
-                      android:textSize="15sp"
+                      android:textSize="15.5sp"
                       android:textStyle="bold" />
-
-                  <Button
-                      android:id="@+id/btnStop"
-                      android:layout_width="match_parent"
-                      android:layout_height="46dp"
-                      android:layout_marginTop="8dp"
-                      android:backgroundTint="#334155"
-                      android:text="Hide Floating Lens"
-                      android:textAllCaps="false"
-                      android:textColor="#F87171"
-                      android:textSize="14sp" />
-
-                  <View
-                      android:layout_width="match_parent"
-                      android:layout_height="1dp"
-                      android:layout_marginTop="18dp"
-                      android:layout_marginBottom="16dp"
-                      android:background="#334155" />
-
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="Keyboard (BL / EN / 123 / UR / AR) &amp; Tools"
-                      android:textColor="#38BDF8"
-                      android:textSize="14sp"
-                      android:textStyle="bold" />
-
-                  <TextView
-                      android:id="@+id/tvMicStatus"
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="4dp"
-                      android:text="Mic Permission: Checking..."
-                      android:textColor="#94A3B8"
-                      android:textSize="12sp" />
 
                   <LinearLayout
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
-                      android:layout_marginTop="10dp"
+                      android:layout_marginTop="8dp"
+                      android:orientation="horizontal">
+
+                      <Button
+                          android:id="@+id/btnStop"
+                          android:layout_width="0dp"
+                          android:layout_height="46dp"
+                          android:layout_marginEnd="6dp"
+                          android:layout_weight="1"
+                          android:backgroundTint="#1E293B"
+                          android:text="Hide Lens"
+                          android:textAllCaps="false"
+                          android:textColor="#F87171"
+                          android:textSize="13.5sp"
+                          android:textStyle="bold" />
+
+                      <Button
+                          android:id="@+id/btnOpenSettings"
+                          android:layout_width="0dp"
+                          android:layout_height="46dp"
+                          android:layout_marginStart="6dp"
+                          android:layout_weight="1"
+                          android:backgroundTint="#0F766E"
+                          android:text="⚙ Settings &amp; API"
+                          android:textAllCaps="false"
+                          android:textColor="#FFFFFF"
+                          android:textSize="13.5sp"
+                          android:textStyle="bold" />
+                  </LinearLayout>
+
+                  <!-- Keyboard Section -->
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="20dp"
+                      android:text="Smart Keyboard"
+                      android:textColor="#38BDF8"
+                      android:textSize="13.5sp"
+                      android:textStyle="bold" />
+
+                  <LinearLayout
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="8dp"
                       android:orientation="horizontal">
 
                       <Button
                           android:id="@+id/btnEnableKeyboard"
                           android:layout_width="0dp"
-                          android:layout_height="48dp"
+                          android:layout_height="46dp"
                           android:layout_marginEnd="6dp"
                           android:layout_weight="1"
                           android:backgroundTint="#0EA5E9"
@@ -666,7 +532,7 @@ jobs:
                       <Button
                           android:id="@+id/btnSelectKeyboard"
                           android:layout_width="0dp"
-                          android:layout_height="48dp"
+                          android:layout_height="46dp"
                           android:layout_marginStart="6dp"
                           android:layout_weight="1"
                           android:backgroundTint="#1E293B"
@@ -676,102 +542,13 @@ jobs:
                           android:textSize="13sp" />
                   </LinearLayout>
 
-                  <LinearLayout
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="10dp"
-                      android:orientation="horizontal">
-
-                      <Button
-                          android:id="@+id/btnSavedWords"
-                          android:layout_width="0dp"
-                          android:layout_height="46dp"
-                          android:layout_marginEnd="6dp"
-                          android:layout_weight="1"
-                          android:backgroundTint="#7C3AED"
-                          android:text="Flashcards (0)"
-                          android:textAllCaps="false"
-                          android:textColor="#FFFFFF"
-                          android:textSize="13sp"
-                          android:textStyle="bold" />
-
-                      <Button
-                          android:id="@+id/btnPinnedSnippets"
-                          android:layout_width="0dp"
-                          android:layout_height="46dp"
-                          android:layout_marginStart="6dp"
-                          android:layout_weight="1"
-                          android:backgroundTint="#0F766E"
-                          android:text="Pinned Clips"
-                          android:textAllCaps="false"
-                          android:textColor="#FFFFFF"
-                          android:textSize="13sp"
-                          android:textStyle="bold" />
-                  </LinearLayout>
-
-                  <LinearLayout
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:layout_marginTop="10dp"
-                      android:orientation="horizontal">
-
-                      <Button
-                          android:id="@+id/btnManageDict"
-                          android:layout_width="0dp"
-                          android:layout_height="44dp"
-                          android:layout_marginEnd="4dp"
-                          android:layout_weight="1.2"
-                          android:backgroundTint="#312E81"
-                          android:text="Dictionary"
-                          android:textAllCaps="false"
-                          android:textColor="#FDE047"
-                          android:textSize="13sp"
-                          android:textStyle="bold" />
-
-                      <Button
-                          android:id="@+id/btnImportDict"
-                          android:layout_width="0dp"
-                          android:layout_height="44dp"
-                          android:layout_marginEnd="4dp"
-                          android:layout_weight="1"
-                          android:backgroundTint="#1E293B"
-                          android:text="Import"
-                          android:textAllCaps="false"
-                          android:textColor="#38BDF8"
-                          android:textSize="13sp"
-                          android:textStyle="bold" />
-
-                      <Button
-                          android:id="@+id/btnExportDict"
-                          android:layout_width="0dp"
-                          android:layout_height="44dp"
-                          android:layout_weight="1"
-                          android:backgroundTint="#1E293B"
-                          android:text="Export"
-                          android:textAllCaps="false"
-                          android:textColor="#4ADE80"
-                          android:textSize="13sp"
-                          android:textStyle="bold" />
-                  </LinearLayout>
-
+                  <!-- Study & Offline Tools Grid -->
                   <TextView
-                      android:id="@+id/tvDictStatus"
-                      android:layout_width="match_parent"
+                      android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
-                      android:layout_marginTop="4dp"
-                      android:text="Personal Dictionary: 0 entries"
-                      android:textColor="#94A3B8"
-                      android:textSize="12sp" />
-
-                  <Button
-                      android:id="@+id/btnHistoryBookmarks"
-                      android:layout_width="match_parent"
-                      android:layout_height="46dp"
-                      android:layout_marginTop="10dp"
-                      android:backgroundTint="#1D4ED8"
-                      android:text="Offline History &amp; Bookmarks (0)"
-                      android:textAllCaps="false"
-                      android:textColor="#FFFFFF"
+                      android:layout_marginTop="20dp"
+                      android:text="Study &amp; Offline Tools"
+                      android:textColor="#38BDF8"
                       android:textSize="13.5sp"
                       android:textStyle="bold" />
 
@@ -782,78 +559,97 @@ jobs:
                       android:orientation="horizontal">
 
                       <Button
-                          android:id="@+id/btnBackupData"
+                          android:id="@+id/btnHistoryBookmarks"
                           android:layout_width="0dp"
-                          android:layout_height="44dp"
+                          android:layout_height="48dp"
                           android:layout_marginEnd="6dp"
                           android:layout_weight="1"
-                          android:backgroundTint="#1E293B"
-                          android:text="Backup Memory &amp; Data"
+                          android:backgroundTint="#1D4ED8"
+                          android:text="History (0)"
                           android:textAllCaps="false"
-                          android:textColor="#4ADE80"
-                          android:textSize="12.5sp"
+                          android:textColor="#FFFFFF"
+                          android:textSize="13sp"
                           android:textStyle="bold" />
 
                       <Button
-                          android:id="@+id/btnRestoreData"
+                          android:id="@+id/btnSavedWords"
                           android:layout_width="0dp"
-                          android:layout_height="44dp"
+                          android:layout_height="48dp"
                           android:layout_marginStart="6dp"
                           android:layout_weight="1"
-                          android:backgroundTint="#1E293B"
-                          android:text="Restore Backup"
+                          android:backgroundTint="#7C3AED"
+                          android:text="Flashcards (0)"
                           android:textAllCaps="false"
-                          android:textColor="#38BDF8"
-                          android:textSize="12.5sp"
+                          android:textColor="#FFFFFF"
+                          android:textSize="13sp"
                           android:textStyle="bold" />
                   </LinearLayout>
 
-                  <View
-                      android:layout_width="match_parent"
-                      android:layout_height="1dp"
-                      android:layout_marginTop="18dp"
-                      android:layout_marginBottom="16dp"
-                      android:background="#334155" />
-
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="App Updates (GitHub Direct)"
-                      android:textColor="#4ADE80"
-                      android:textSize="14.5sp"
-                      android:textStyle="bold" />
-
-                  <Button
-                      android:id="@+id/btnCheckUpdate"
-                      android:layout_width="match_parent"
-                      android:layout_height="48dp"
-                      android:layout_marginTop="10dp"
-                      android:backgroundTint="#059669"
-                      android:text="Check for Updates"
-                      android:textAllCaps="false"
-                      android:textColor="#FFFFFF"
-                      android:textSize="14sp"
-                      android:textStyle="bold" />
-
-                  <TextView
-                      android:id="@+id/tvUpdateStatus"
+                  <LinearLayout
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
-                      android:layout_marginTop="6dp"
-                      android:text="Auto-checks GitHub Releases on launch."
-                      android:textColor="#94A3B8"
-                      android:textSize="12sp" />
+                      android:layout_marginTop="8dp"
+                      android:orientation="horizontal">
 
-                  <TextView
+                      <Button
+                          android:id="@+id/btnManageDict"
+                          android:layout_width="0dp"
+                          android:layout_height="46dp"
+                          android:layout_marginEnd="6dp"
+                          android:layout_weight="1"
+                          android:backgroundTint="#312E81"
+                          android:text="Dictionary (0)"
+                          android:textAllCaps="false"
+                          android:textColor="#FDE047"
+                          android:textSize="13sp"
+                          android:textStyle="bold" />
+
+                      <Button
+                          android:id="@+id/btnPinnedSnippets"
+                          android:layout_width="0dp"
+                          android:layout_height="46dp"
+                          android:layout_marginStart="6dp"
+                          android:layout_weight="1"
+                          android:backgroundTint="#1E293B"
+                          android:text="Pinned Clips"
+                          android:textAllCaps="false"
+                          android:textColor="#38BDF8"
+                          android:textSize="13sp"
+                          android:textStyle="bold" />
+                  </LinearLayout>
+
+                  <!-- Compact Update Footer -->
+                  <LinearLayout
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
-                      android:layout_marginTop="16dp"
+                      android:layout_marginTop="20dp"
                       android:background="#1E293B"
-                      android:lineSpacingExtra="5dp"
-                      android:padding="14dp"
-                      android:text="What's New in v25.0:\n1. Clean, simple Gemini-only setup (removed extra 3rd-party API clutter).\n2. Simplified 2 Translation Modes: Study Mode (All-in-One) &amp; Instant Mode.\n3. Keeps all features: Noto Nastaliq Urdu, Male Voice, UR/AR Only filter, Tap-to-Word Meaning, Offline History &amp; Bookmarks, Bangla Typing Memory, and 1-Click Backup/Restore."
-                      android:textColor="#94A3B8"
-                      android:textSize="12.5sp" />
+                      android:gravity="center_vertical"
+                      android:orientation="horizontal"
+                      android:padding="12dp">
+
+                      <TextView
+                          android:id="@+id/tvUpdateStatus"
+                          android:layout_width="0dp"
+                          android:layout_height="wrap_content"
+                          android:layout_weight="1"
+                          android:text="App is up to date."
+                          android:textColor="#94A3B8"
+                          android:textSize="12sp" />
+
+                      <Button
+                          android:id="@+id/btnCheckUpdate"
+                          android:layout_width="wrap_content"
+                          android:layout_height="38dp"
+                          android:backgroundTint="#059669"
+                          android:paddingLeft="12dp"
+                          android:paddingRight="12dp"
+                          android:text="Update"
+                          android:textAllCaps="false"
+                          android:textColor="#FFFFFF"
+                          android:textSize="12.5sp"
+                          android:textStyle="bold" />
+                  </LinearLayout>
 
               </LinearLayout>
           </ScrollView>
@@ -2288,6 +2084,7 @@ jobs:
           import android.os.Bundle
           import android.provider.Settings
           import android.text.Editable
+          import android.text.InputType
           import android.text.TextWatcher
           import android.view.Gravity
           import android.view.View
@@ -2309,31 +2106,23 @@ jobs:
 
               companion object { private const val GITHUB_REPO = "nsns2443/AI-Mutarzim" }
 
-              private lateinit var etApiKey: EditText
-              private lateinit var spinnerLang: Spinner
-              private lateinit var spinnerMode: Spinner
-              private lateinit var spinnerModel: Spinner
-              private lateinit var spinnerVoiceEngine: Spinner
-              private lateinit var spinnerVoiceFilter: Spinner
               private lateinit var tvStatus: TextView
               private lateinit var tvMicStatus: TextView
-              private lateinit var tvDictStatus: TextView
+              private lateinit var tvActiveConfig: TextView
+              private lateinit var tvApiQuickSummary: TextView
               private lateinit var tvVersion: TextView
               private lateinit var tvUpdateStatus: TextView
-              private lateinit var tvApiSummary: TextView
-              private lateinit var tvApiTotals: TextView
-              private lateinit var llApiKeysStatus: LinearLayout
               private lateinit var btnSavedWords: Button
               private lateinit var btnHistoryBookmarks: Button
+              private lateinit var btnManageDict: Button
               private lateinit var btnCheckUpdate: Button
 
               private val languages = arrayOf("Bengali", "English", "Arabic", "Urdu", "Hindi", "Spanish", "French")
-              private val modes = arrayOf("Study Mode (All-in-One)", "Instant Mode (Super Fast)")
+              private val modes = arrayOf("Instant Mode (Default Fast)", "Study Mode (All-in-One)")
               private val modelOptions = arrayOf("Fast & High Limit (500/day per key)", "Deep Book Quality (20/day per key)")
-              private val voiceEngineOptions = arrayOf("AI Natural Teacher Voice (Auto-Fallback)", "Offline Instant Voice (Free Unlimited)")
+              private val voiceEngineOptions = arrayOf("AI Natural Male Voice (Auto-Fallback)", "Offline Instant Voice (Free Unlimited)")
               private val voiceFilterOptions = arrayOf("Urdu / Arabic Only (No Bangla)", "Translation Only", "Both (Original + Translation)")
 
-              private var spinnersReady = false
               private val mainScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
               private val httpClient = OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
 
@@ -2390,80 +2179,35 @@ jobs:
                   super.onCreate(savedInstanceState)
                   setContentView(R.layout.activity_main)
 
-                  etApiKey = findViewById(R.id.etApiKey); spinnerLang = findViewById(R.id.spinnerLang)
-                  spinnerMode = findViewById(R.id.spinnerMode); spinnerModel = findViewById(R.id.spinnerModel)
-                  spinnerVoiceEngine = findViewById(R.id.spinnerVoiceEngine)
-                  spinnerVoiceFilter = findViewById(R.id.spinnerVoiceFilter)
-                  tvStatus = findViewById(R.id.tvStatus); tvMicStatus = findViewById(R.id.tvMicStatus)
-                  tvDictStatus = findViewById(R.id.tvDictStatus); tvVersion = findViewById(R.id.tvVersion)
-                  tvUpdateStatus = findViewById(R.id.tvUpdateStatus); tvApiSummary = findViewById(R.id.tvApiSummary)
-                  tvApiTotals = findViewById(R.id.tvApiTotals); llApiKeysStatus = findViewById(R.id.llApiKeysStatus)
-                  btnSavedWords = findViewById(R.id.btnSavedWords); btnHistoryBookmarks = findViewById(R.id.btnHistoryBookmarks); btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
+                  tvStatus = findViewById(R.id.tvStatus)
+                  tvMicStatus = findViewById(R.id.tvMicStatus)
+                  tvActiveConfig = findViewById(R.id.tvActiveConfig)
+                  tvApiQuickSummary = findViewById(R.id.tvApiQuickSummary)
+                  tvVersion = findViewById(R.id.tvVersion)
+                  tvUpdateStatus = findViewById(R.id.tvUpdateStatus)
+                  btnSavedWords = findViewById(R.id.btnSavedWords)
+                  btnHistoryBookmarks = findViewById(R.id.btnHistoryBookmarks)
+                  btnManageDict = findViewById(R.id.btnManageDict)
+                  btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
 
                   tvVersion.text = "v${getCurrentVersionName()}"
-                  spinnerLang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, languages)
-                  spinnerMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modes)
-                  spinnerModel.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modelOptions)
-                  spinnerVoiceEngine.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, voiceEngineOptions)
-                  spinnerVoiceFilter.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, voiceFilterOptions)
 
-                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
-                  etApiKey.setText(prefs.getString("api_key", ""))
-                  spinnerLang.setSelection(prefs.getInt("lang_idx", 0).coerceIn(0, languages.lastIndex))
-                  spinnerMode.setSelection(prefs.getInt("mode_idx", 0).coerceIn(0, modes.lastIndex))
-                  spinnerModel.setSelection(prefs.getInt("model_pref_idx", 0).coerceIn(0, modelOptions.lastIndex))
-                  spinnerVoiceEngine.setSelection(prefs.getInt("voice_engine_idx", 0).coerceIn(0, voiceEngineOptions.lastIndex))
-                  spinnerVoiceFilter.setSelection(prefs.getInt("voice_filter_idx", 0).coerceIn(0, voiceFilterOptions.lastIndex))
-
-                  fun savePrefs(strictSync: Boolean = false) {
-                      val newKeysText = etApiKey.text.toString().trim()
-                      val keyCount = newKeysText.split("\n", ",", " ").map { it.trim() }.filter { it.isNotEmpty() }.size
-                      val safeIdx = if (keyCount > 0) prefs.getInt("active_key_idx", 0).coerceIn(0, keyCount - 1) else 0
-                      val editor = prefs.edit().putString("api_key", newKeysText)
-                          .putInt("lang_idx", spinnerLang.selectedItemPosition)
-                          .putString("target_lang", spinnerLang.selectedItem.toString())
-                          .putInt("mode_idx", spinnerMode.selectedItemPosition)
-                          .putInt("model_pref_idx", spinnerModel.selectedItemPosition)
-                          .putInt("voice_engine_idx", spinnerVoiceEngine.selectedItemPosition)
-                          .putInt("voice_filter_idx", spinnerVoiceFilter.selectedItemPosition)
-                          .putInt("active_key_idx", safeIdx)
-                      if (strictSync) editor.commit() else editor.apply()
-                      MutarzimAccessibilityService.instance?.reloadConfigOnly()
-                      renderApiDashboard()
+                  val btnMenuDots = findViewById<TextView>(R.id.btnMenuDots)
+                  val dp = resources.displayMetrics.density
+                  btnMenuDots.background = GradientDrawable().apply {
+                      setColor(Color.parseColor("#1E293B")); cornerRadius = 12 * dp
+                      setStroke((1 * dp).toInt(), Color.parseColor("#334155"))
                   }
-
-                  val autoSaveSpinnerListener = object : AdapterView.OnItemSelectedListener {
-                      override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                          if (spinnersReady) savePrefs(strictSync = false)
-                      }
-                      override fun onNothingSelected(parent: AdapterView<*>?) {}
-                  }
-                  spinnerLang.onItemSelectedListener = autoSaveSpinnerListener
-                  spinnerMode.onItemSelectedListener = autoSaveSpinnerListener
-                  spinnerModel.onItemSelectedListener = autoSaveSpinnerListener
-                  spinnerVoiceEngine.onItemSelectedListener = autoSaveSpinnerListener
-                  spinnerVoiceFilter.onItemSelectedListener = autoSaveSpinnerListener
-                  spinnerVoiceFilter.post { spinnersReady = true }
-
-                  val btnSaveSettings = findViewById<Button>(R.id.btnSaveSettings)
-                  btnSaveSettings.setOnClickListener {
-                      savePrefs(strictSync = true)
-                      btnSaveSettings.text = "✓ Settings Saved"
-                      Toast.makeText(this, "Settings saved & applied strictly!", Toast.LENGTH_SHORT).show()
-                      btnSaveSettings.postDelayed({ btnSaveSettings.text = "Save Settings" }, 1600L)
-                  }
-
-                  findViewById<TextView>(R.id.btnRefreshApi).setOnClickListener { savePrefs(); Toast.makeText(this, "API status refreshed", Toast.LENGTH_SHORT).show() }
-                  findViewById<TextView>(R.id.btnResetApiStats).setOnClickListener { ApiKeyManager.resetTodayStats(this); renderApiDashboard(); Toast.makeText(this, "Counters reset.", Toast.LENGTH_SHORT).show() }
+                  btnMenuDots.setOnClickListener { anchor -> showThreeDotMenu(anchor) }
+                  findViewById<Button>(R.id.btnOpenSettings).setOnClickListener { showSettingsDialog() }
 
                   findViewById<Button>(R.id.btnStart).setOnClickListener {
-                      if (etApiKey.text.toString().trim().isEmpty() && spinnerMode.selectedItemPosition != 1) {
-                          Toast.makeText(this, "Please enter at least one Gemini API Key.", Toast.LENGTH_LONG).show(); return@setOnClickListener
-                      }
-                      savePrefs(); prefs.edit().putBoolean("lens_enabled", true).apply()
+                      val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                      prefs.edit().putBoolean("lens_enabled", true).apply()
                       if (MutarzimAccessibilityService.instance != null) {
                           MutarzimAccessibilityService.instance?.reloadConfigAndShow()
-                          Toast.makeText(this, "Mutarzim lens activated!", Toast.LENGTH_SHORT).show(); moveTaskToBack(true)
+                          Toast.makeText(this, "Mutarzim lens activated!", Toast.LENGTH_SHORT).show()
+                          moveTaskToBack(true)
                       } else {
                           Toast.makeText(this, "Enable Mutarzim in Accessibility Settings.", Toast.LENGTH_LONG).show()
                           startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -2471,32 +2215,187 @@ jobs:
                   }
 
                   findViewById<Button>(R.id.btnStop).setOnClickListener {
-                      prefs.edit().putBoolean("lens_enabled", false).apply()
+                      getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE).edit().putBoolean("lens_enabled", false).apply()
                       MutarzimAccessibilityService.instance?.hideFloatingLens()
                       Toast.makeText(this, "Floating lens hidden.", Toast.LENGTH_SHORT).show()
                   }
 
                   findViewById<Button>(R.id.btnEnableKeyboard).setOnClickListener {
-                      savePrefs()
                       if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestMicPermission.launch(Manifest.permission.RECORD_AUDIO)
                       else { Toast.makeText(this, "Turn ON 'Mutarzim Keyboard' in settings.", Toast.LENGTH_LONG).show(); startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
                   }
 
-                  findViewById<Button>(R.id.btnSelectKeyboard).setOnClickListener { savePrefs(); (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() }
-                  btnSavedWords.setOnClickListener { showSavedWordsFlashcardDialog() }
-                  btnHistoryBookmarks.setOnClickListener { showHistoryBookmarksDialog() }
-                  findViewById<Button>(R.id.btnBackupData).setOnClickListener { exportBackupLauncher.launch("Mutarzim-Backup.json") }
-                  findViewById<Button>(R.id.btnRestoreData).setOnClickListener { importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
-                  findViewById<Button>(R.id.btnPinnedSnippets).setOnClickListener { showPinnedSnippetsDialog() }
-                  findViewById<Button>(R.id.btnManageDict).setOnClickListener { showManageDictionaryDialog() }
-                  findViewById<Button>(R.id.btnImportDict).setOnClickListener { importDictLauncher.launch(arrayOf("application/zip", "text/plain", "*/*")) }
-                  findViewById<Button>(R.id.btnExportDict).setOnClickListener {
-                      if (PersonalDictionaryManager.getCount(this) == 0) Toast.makeText(this, "Dictionary is empty.", Toast.LENGTH_SHORT).show()
-                      else exportDictLauncher.launch("Mutarzim-Personal-Dictionary.txt")
+                  findViewById<Button>(R.id.btnSelectKeyboard).setOnClickListener {
+                      (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
                   }
 
+                  btnSavedWords.setOnClickListener { showSavedWordsFlashcardDialog() }
+                  btnHistoryBookmarks.setOnClickListener { showHistoryBookmarksDialog() }
+                  btnManageDict.setOnClickListener { showManageDictionaryDialog() }
+                  findViewById<Button>(R.id.btnPinnedSnippets).setOnClickListener { showPinnedSnippetsDialog() }
                   btnCheckUpdate.setOnClickListener { checkForGitHubUpdate(manual = true) }
+
                   checkForGitHubUpdate(manual = false)
+              }
+
+              private fun showThreeDotMenu(anchor: View) {
+                  val popup = PopupMenu(this, anchor)
+                  popup.menu.add(0, 1, 0, "⚙ Settings & API Keys")
+                  popup.menu.add(0, 2, 1, "📥 Import Dictionary")
+                  popup.menu.add(0, 3, 2, "📤 Export Dictionary")
+                  popup.menu.add(0, 4, 3, "💾 Backup Memory & Data")
+                  popup.menu.add(0, 5, 4, "♻ Restore Backup")
+                  popup.menu.add(0, 6, 5, "🔄 Check for Updates")
+                  popup.menu.add(0, 7, 6, "ℹ What's New (v${getCurrentVersionName()})")
+                  popup.setOnMenuItemClickListener { item ->
+                      when (item.itemId) {
+                          1 -> showSettingsDialog()
+                          2 -> importDictLauncher.launch(arrayOf("application/zip", "text/plain", "*/*"))
+                          3 -> {
+                              if (PersonalDictionaryManager.getCount(this) == 0) Toast.makeText(this, "Dictionary is empty.", Toast.LENGTH_SHORT).show()
+                              else exportDictLauncher.launch("Mutarzim-Personal-Dictionary.txt")
+                          }
+                          4 -> exportBackupLauncher.launch("Mutarzim-Backup.json")
+                          5 -> importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                          6 -> checkForGitHubUpdate(manual = true)
+                          7 -> AlertDialog.Builder(this)
+                              .setTitle("What's New in v${getCurrentVersionName()}")
+                              .setMessage("1. Hi-Translate style 0-sec pure instant chat translation (no pronunciation, no delay).\n2. Clean modern Home screen with Three-Dot (⋮) Settings menu.\n3. Study Mode (Drag) keeps full 3-line Original + Roman + Bengali, Noto Nastaliq Urdu, Male Voice (UR/AR Only), Tap-to-Word Meaning, Offline History & Bookmarks, and Gboard-grade Bangla Typing Memory.")
+                              .setPositiveButton("OK", null).show()
+                      }
+                      true
+                  }
+                  popup.show()
+              }
+
+              private fun showSettingsDialog() {
+                  val dp = resources.displayMetrics.density
+                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+
+                  val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0F172A")) }
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding((16 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt())
+                  }
+                  scroll.addView(root)
+
+                  fun addLabel(title: String, topDp: Int = 12) {
+                      root.addView(TextView(this).apply {
+                          text = title; setTextColor(Color.parseColor("#E2E8F0")); textSize = 13f; setTypeface(null, Typeface.BOLD)
+                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (topDp * dp).toInt(); bottomMargin = (5 * dp).toInt() }
+                      })
+                  }
+                  fun makeSpinner(items: Array<String>, selected: Int): Spinner {
+                      val sp = Spinner(this).apply {
+                          adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, items)
+                          setSelection(selected.coerceIn(0, items.lastIndex))
+                          background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 8 * dp }
+                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (44 * dp).toInt())
+                      }
+                      root.addView(sp)
+                      return sp
+                  }
+
+                  addLabel("Gemini API Keys (One per line for auto rotation)", 0)
+                  val etKeys = EditText(this).apply {
+                      setText(prefs.getString("api_key", ""))
+                      hint = "Paste Gemini API Key(s) here..."
+                      setHintTextColor(Color.parseColor("#64748B")); setTextColor(Color.WHITE); textSize = 12.5f
+                      inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                      minLines = 3; maxLines = 5; gravity = Gravity.TOP or Gravity.START
+                      setPadding((10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt())
+                      background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 8 * dp }
+                  }
+                  root.addView(etKeys)
+
+                  // Compact Quota Box inside Settings
+                  val quotaBox = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding((10 * dp).toInt(), (8 * dp).toInt(), (10 * dp).toInt(), (8 * dp).toInt())
+                      background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 8 * dp }
+                      layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (10 * dp).toInt() }
+                  }
+                  val qHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                  qHeader.addView(TextView(this).apply { text = "API Quota & Rotation"; setTextColor(Color.parseColor("#38BDF8")); textSize = 12.5f; setTypeface(null, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
+                  val btnResetQ = TextView(this).apply {
+                      text = "Reset"; setTextColor(Color.parseColor("#F87171")); textSize = 11f; setTypeface(null, Typeface.BOLD)
+                      setPadding((8 * dp).toInt(), (3 * dp).toInt(), (8 * dp).toInt(), (3 * dp).toInt())
+                      background = GradientDrawable().apply { setColor(Color.parseColor("#334155")); cornerRadius = 6 * dp }
+                  }
+                  qHeader.addView(btnResetQ)
+                  quotaBox.addView(qHeader)
+                  val tvQSummary = TextView(this).apply { setTextColor(Color.parseColor("#4ADE80")); textSize = 11.5f; setPadding(0, (4 * dp).toInt(), 0, (4 * dp).toInt()) }
+                  val llKeysList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  quotaBox.addView(tvQSummary); quotaBox.addView(llKeysList)
+                  root.addView(quotaBox)
+
+                  fun refreshQuotaInDialog() {
+                      val statuses = ApiKeyManager.getAllKeyStatuses(this)
+                      llKeysList.removeAllViews()
+                      if (statuses.isEmpty()) { tvQSummary.text = "No API key saved yet."; return }
+                      val active = statuses.firstOrNull { it.isActive } ?: statuses.first()
+                      val totalFast = statuses.sumOf { it.fastUsed }
+                      val capFast = statuses.size * ApiKeyManager.LIMIT_FAST_PER_DAY
+                      tvQSummary.text = "Active: Key #${active.index + 1} (${active.maskedKey}) • Fast $totalFast/$capFast"
+                      for (st in statuses) {
+                          val row = LinearLayout(this).apply {
+                              orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                              setPadding((8 * dp).toInt(), (5 * dp).toInt(), (8 * dp).toInt(), (5 * dp).toInt())
+                              background = GradientDrawable().apply { setColor(Color.parseColor("#0F172A")); cornerRadius = 6 * dp; if (st.isActive) setStroke((1 * dp).toInt(), Color.parseColor("#4ADE80")) }
+                              layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (4 * dp).toInt() }
+                              setOnClickListener { ApiKeyManager.setActiveKeyIndex(this@MainActivity, st.index); refreshQuotaInDialog(); Toast.makeText(this@MainActivity, "Switched to Key #${st.index + 1}", Toast.LENGTH_SHORT).show() }
+                          }
+                          row.addView(TextView(this).apply { text = "Key #${st.index + 1} (${st.maskedKey}) • ${st.fastUsed}/${ApiKeyManager.LIMIT_FAST_PER_DAY}"; setTextColor(Color.WHITE); textSize = 11f; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
+                          row.addView(TextView(this).apply { text = st.stateLabel; setTextColor(Color.parseColor(st.stateColorHex)); textSize = 10.5f; setTypeface(null, Typeface.BOLD) })
+                          llKeysList.addView(row)
+                      }
+                  }
+                  btnResetQ.setOnClickListener { ApiKeyManager.resetTodayStats(this); refreshQuotaInDialog(); Toast.makeText(this, "Counters reset.", Toast.LENGTH_SHORT).show() }
+                  refreshQuotaInDialog()
+
+                  addLabel("Default Translation Target Language")
+                  val spLang = makeSpinner(languages, prefs.getInt("lang_idx", 0))
+
+                  addLabel("Translation Mode (Chat is always 0-sec Instant)")
+                  val spMode = makeSpinner(modes, prefs.getInt("mode_idx", 0))
+
+                  addLabel("Book Quality / Speed")
+                  val spModel = makeSpinner(modelOptions, prefs.getInt("model_pref_idx", 0))
+
+                  addLabel("Audio Pronunciation Engine")
+                  val spVoiceEng = makeSpinner(voiceEngineOptions, prefs.getInt("voice_engine_idx", 0))
+
+                  addLabel("Voice Read Mode (UR/AR Only or Both)")
+                  val spVoiceFilter = makeSpinner(voiceFilterOptions, prefs.getInt("voice_filter_idx", 0))
+
+                  lateinit var dlg: AlertDialog
+                  val btnSave = Button(this).apply {
+                      text = "Save Settings"; isAllCaps = false; setTextColor(Color.WHITE); textSize = 14.5f; setTypeface(null, Typeface.BOLD)
+                      background = GradientDrawable().apply { setColor(Color.parseColor("#059669")); cornerRadius = 10 * dp }
+                      layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (48 * dp).toInt()).apply { topMargin = (16 * dp).toInt() }
+                      setOnClickListener {
+                          val newKeys = etKeys.text.toString().trim()
+                          val keyCount = newKeys.split("\n", ",", " ").map { it.trim() }.filter { it.isNotEmpty() }.size
+                          val safeIdx = if (keyCount > 0) prefs.getInt("active_key_idx", 0).coerceIn(0, keyCount - 1) else 0
+                          prefs.edit()
+                              .putString("api_key", newKeys)
+                              .putInt("lang_idx", spLang.selectedItemPosition)
+                              .putString("target_lang", spLang.selectedItem.toString())
+                              .putInt("mode_idx", spMode.selectedItemPosition)
+                              .putInt("model_pref_idx", spModel.selectedItemPosition)
+                              .putInt("voice_engine_idx", spVoiceEng.selectedItemPosition)
+                              .putInt("voice_filter_idx", spVoiceFilter.selectedItemPosition)
+                              .putInt("active_key_idx", safeIdx)
+                              .commit()
+                          MutarzimAccessibilityService.instance?.reloadConfigOnly()
+                          updateStatusUI()
+                          Toast.makeText(this@MainActivity, "Settings saved & applied strictly!", Toast.LENGTH_SHORT).show()
+                          dlg.dismiss()
+                      }
+                  }
+                  root.addView(btnSave)
+
+                  dlg = AlertDialog.Builder(this).setTitle("Settings & API Keys").setView(scroll).setNegativeButton("Close", null).show()
               }
 
               private fun showHistoryBookmarksDialog() {
@@ -2584,7 +2483,7 @@ jobs:
               private fun showSavedWordsFlashcardDialog() {
                   val dp = resources.displayMetrics.density
                   val words = SavedWordsManager.getAll(this).toMutableList()
-                  if (words.isEmpty()) { Toast.makeText(this, "No saved words yet. Use 'Words' -> '★ Save' in Study Panel!", Toast.LENGTH_LONG).show(); return }
+                  if (words.isEmpty()) { Toast.makeText(this, "No saved words yet. Tap any word or use 'Words' -> '★ Save' in Study Panel!", Toast.LENGTH_LONG).show(); return }
                   var idx = 0; var revealed = false
 
                   val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((16 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt()); setBackgroundColor(Color.parseColor("#0F172A")) }
@@ -2673,39 +2572,6 @@ jobs:
                       }.setNegativeButton("Close", null).show()
               }
 
-              private fun renderApiDashboard() {
-                  val dp = resources.displayMetrics.density
-                  val statuses = ApiKeyManager.getAllKeyStatuses(this)
-                  llApiKeysStatus.removeAllViews()
-                  if (statuses.isEmpty()) { tvApiSummary.text = "Active: No Gemini API key saved yet"; tvApiTotals.text = "Paste 1 or more Gemini keys above and tap Save Settings."; return }
-                  val active = statuses.firstOrNull { it.isActive } ?: statuses.first()
-                  val totalFastUsed = statuses.sumOf { it.fastUsed }; val totalFastCap = statuses.size * ApiKeyManager.LIMIT_FAST_PER_DAY
-                  val totalQualUsed = statuses.sumOf { it.qualityUsed }; val totalQualCap = statuses.size * ApiKeyManager.LIMIT_QUALITY_PER_DAY
-                  tvApiSummary.text = "Active: Key #${active.index + 1} (${active.maskedKey}) • ${ApiKeyManager.getLastUsedModel(this)}"
-                  tvApiTotals.text = "Today: Fast $totalFastUsed/$totalFastCap  |  Quality $totalQualUsed/$totalQualCap  •  Last: ${ApiKeyManager.getLastUsedTime(this)}"
-
-                  for (st in statuses) {
-                      val row = LinearLayout(this).apply {
-                          orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                          setPadding((10 * dp).toInt(), (7 * dp).toInt(), (10 * dp).toInt(), (7 * dp).toInt())
-                          background = GradientDrawable().apply { setColor(Color.parseColor("#0F172A")); cornerRadius = 8 * dp; if (st.isActive) setStroke((1.2f * dp).toInt(), Color.parseColor("#4ADE80")) }
-                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (5 * dp).toInt() }
-                          setOnClickListener { ApiKeyManager.setActiveKeyIndex(this@MainActivity, st.index); renderApiDashboard(); Toast.makeText(this@MainActivity, "Switched to Key #${st.index + 1}", Toast.LENGTH_SHORT).show() }
-                      }
-                      val leftCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
-                      leftCol.addView(TextView(this).apply { text = "Key #${st.index + 1} (${st.maskedKey})"; setTextColor(Color.WHITE); textSize = 12f; setTypeface(null, Typeface.BOLD) })
-                      val fRem = (ApiKeyManager.LIMIT_FAST_PER_DAY - st.fastUsed).coerceAtLeast(0); val qRem = (ApiKeyManager.LIMIT_QUALITY_PER_DAY - st.qualityUsed).coerceAtLeast(0)
-                      leftCol.addView(TextView(this).apply { text = "Fast: ${st.fastUsed}/${ApiKeyManager.LIMIT_FAST_PER_DAY} ($fRem left) • Qual: ${st.qualityUsed}/${ApiKeyManager.LIMIT_QUALITY_PER_DAY} ($qRem left)"; setTextColor(Color.parseColor("#94A3B8")); textSize = 10.5f })
-                      row.addView(leftCol)
-                      row.addView(TextView(this).apply {
-                          text = st.stateLabel; setTextColor(Color.parseColor(st.stateColorHex)); textSize = 11f; setTypeface(null, Typeface.BOLD)
-                          setPadding((8 * dp).toInt(), (3 * dp).toInt(), (8 * dp).toInt(), (3 * dp).toInt())
-                          background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 6 * dp }
-                      })
-                      llApiKeysStatus.addView(row)
-                  }
-              }
-
               private fun showManageDictionaryDialog() {
                   val dp = resources.displayMetrics.density
                   val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (12 * dp).toInt()); setBackgroundColor(Color.parseColor("#0F172A")) }
@@ -2772,7 +2638,7 @@ jobs:
                   b.show()
               }
 
-              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "25.0" } catch (_: Exception) { "25.0" }
+              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "26.0" } catch (_: Exception) { "26.0" }
 
               private fun isNewerVersion(remote: String, local: String): Boolean {
                   val r = remote.removePrefix("v").removePrefix("V").split(".").map { it.toIntOrNull() ?: 0 }
@@ -2789,7 +2655,6 @@ jobs:
                   mainScope.launch {
                       var failReason = "Network error"
                       val result = withContext(Dispatchers.IO) {
-                          // Stage 1: Direct GitHub redirect check (zero API rate limit!)
                           try {
                               val webReq = Request.Builder()
                                   .url("https://github.com/$GITHUB_REPO/releases/latest")
@@ -2811,15 +2676,11 @@ jobs:
                               failReason = e.localizedMessage ?: "Network error"
                           }
 
-                          // Stage 2: GitHub API fallback
                           try {
                               val req = Request.Builder().url("https://api.github.com/repos/$GITHUB_REPO/releases/latest")
                                   .header("Accept", "application/vnd.github+json").header("User-Agent", "Mutarzim-Android").build()
                               httpClient.newCall(req).execute().use { resp ->
-                                  if (!resp.isSuccessful) {
-                                      failReason = "HTTP ${resp.code}"
-                                      return@withContext null
-                                  }
+                                  if (!resp.isSuccessful) { failReason = "HTTP ${resp.code}"; return@withContext null }
                                   val json = JSONObject(resp.body?.string() ?: return@withContext null)
                                   val tag = json.optString("tag_name", ""); val notes = json.optString("body", "New update available.")
                                   val assets = json.optJSONArray("assets"); var apkUrl = ""
@@ -2838,7 +2699,7 @@ jobs:
                       btnCheckUpdate.isEnabled = true
                       if (result == null) {
                           if (manual) {
-                              val hint = if (failReason.contains("404")) " (Check if GitHub repo is Public & Release exists)" else ""
+                              val hint = if (failReason.contains("404")) " (Check if repo is Public)" else ""
                               tvUpdateStatus.text = "Update check failed: $failReason$hint"
                               tvUpdateStatus.setTextColor(Color.parseColor("#FBBF24"))
                           }
@@ -2846,11 +2707,11 @@ jobs:
                       }
                       val (remoteTag, apkUrl, notes) = result; val localVer = getCurrentVersionName()
                       if (remoteTag.isNotEmpty() && apkUrl.isNotEmpty() && isNewerVersion(remoteTag, localVer)) {
-                          tvUpdateStatus.text = "Update available: $remoteTag (Current: v$localVer)"; tvUpdateStatus.setTextColor(Color.parseColor("#4ADE80"))
+                          tvUpdateStatus.text = "Update ready: $remoteTag"; tvUpdateStatus.setTextColor(Color.parseColor("#4ADE80"))
                           AlertDialog.Builder(this@MainActivity).setTitle("Update Available ($remoteTag)").setMessage("New version ready.\n\n$notes")
                               .setPositiveButton("Update Now") { _, _ -> downloadAndInstallApk(apkUrl, remoteTag) }.setNegativeButton("Later", null).show()
                       } else if (manual) {
-                          tvUpdateStatus.text = "You are on the latest version (v$localVer)."; tvUpdateStatus.setTextColor(Color.parseColor("#4ADE80"))
+                          tvUpdateStatus.text = "Latest version installed (v$localVer)."; tvUpdateStatus.setTextColor(Color.parseColor("#4ADE80"))
                       }
                   }
               }
@@ -2875,8 +2736,7 @@ jobs:
                                   body.byteStream().use { input ->
                                       FileOutputStream(outFile).use { output ->
                                           val buf = ByteArray(16384)
-                                          var copied = 0L
-                                          var lastPct = -1
+                                          var copied = 0L; var lastPct = -1
                                           while (true) {
                                               val n = input.read(buf)
                                               if (n == -1) break
@@ -2905,28 +2765,29 @@ jobs:
                   }
               }
 
-              override fun onResume() {
-                  super.onResume()
-                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
-                  spinnersReady = false
-                  spinnerLang.setSelection(prefs.getInt("lang_idx", 0).coerceIn(0, languages.lastIndex))
-                  spinnerVoiceFilter.setSelection(prefs.getInt("voice_filter_idx", 0).coerceIn(0, voiceFilterOptions.lastIndex))
-                  spinnerVoiceFilter.post { spinnersReady = true }
-                  updateStatusUI()
-              }
-
+              override fun onResume() { super.onResume(); updateStatusUI() }
               override fun onDestroy() { super.onDestroy(); mainScope.cancel() }
 
               private fun updateStatusUI() {
                   if (MutarzimAccessibilityService.instance != null) { tvStatus.text = "Lens Service: Active (Ready)"; tvStatus.setTextColor(Color.parseColor("#4ADE80")) }
                   else { tvStatus.text = "Lens Service: Permission Required (Tap Activate)"; tvStatus.setTextColor(Color.parseColor("#FBBF24")) }
                   val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                  tvMicStatus.text = if (hasMic) "Mic Permission: Granted (Ready)" else "Mic Permission: Required (Tap Enable Keyboard)"
+                  tvMicStatus.text = if (hasMic) "Mic Permission: Granted" else "Mic Permission: Tap Enable Keyboard"
                   tvMicStatus.setTextColor(Color.parseColor(if (hasMic) "#4ADE80" else "#FBBF24"))
-                  tvDictStatus.text = "Personal Dictionary: ${PersonalDictionaryManager.getCount(this)} entries loaded"
+
+                  val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
+                  val lang = prefs.getString("target_lang", "Bengali") ?: "Bengali"
+                  val modeName = if (prefs.getInt("mode_idx", 0) == 1) "Study" else "Instant"
+                  val vfName = when (prefs.getInt("voice_filter_idx", 0)) { 0 -> "UR/AR Only"; 1 -> "Trans Only"; else -> "Both" }
+                  tvActiveConfig.text = "Target: $lang • Mode: $modeName • Voice: $vfName"
+
+                  val keysCount = ApiKeyManager.getKeys(this).size
+                  tvApiQuickSummary.text = if (keysCount > 0) "Gemini Keys: $keysCount ready • Last: ${ApiKeyManager.getLastUsedModel(this)}" else "No Gemini API Key (Tap ⋮ -> Settings to add)"
+                  tvApiQuickSummary.setTextColor(Color.parseColor(if (keysCount > 0) "#4ADE80" else "#FBBF24"))
+
                   btnSavedWords.text = "Flashcards (${SavedWordsManager.getCount(this)})"
-                  btnHistoryBookmarks.text = "Offline History & Bookmarks (${TranslationHistoryManager.getCount(this)})"
-                  renderApiDashboard()
+                  btnHistoryBookmarks.text = "History (${TranslationHistoryManager.getCount(this)})"
+                  btnManageDict.text = "Dictionary (${PersonalDictionaryManager.getCount(this)})"
               }
           }
           EOF
@@ -4321,21 +4182,30 @@ jobs:
                   return line.any { it in urduChars } || targetLang == "Urdu"
               }
 
+              private fun isChatNoiseText(s: String): Boolean {
+                  if (s.length <= 1) return true
+                  if (Regex("^\\d{1,2}:\\d{2}(\\s?[APap][Mm])?$").matches(s)) return true
+                  if (Regex("^[✓✔•·\\s]+$").matches(s)) return true
+                  return false
+              }
+
               private fun findTextNodeAt(x: Int, y: Int): FoundTextNode? {
-                  val nearRadius = (90 * resources.displayMetrics.density).toDouble()
+                  val nearRadius = (115 * resources.displayMetrics.density).toDouble()
                   var bestExact: FoundTextNode? = null; var smallestExactArea = Long.MAX_VALUE
                   var bestNear: FoundTextNode? = null; var smallestNearDist = Double.MAX_VALUE
-                  val maxAllowedArea = (screenWidth.toLong() * screenHeight.toLong() * 80L) / 100L
+                  val maxAllowedArea = (screenWidth.toLong() * screenHeight.toLong() * 82L) / 100L
                   fun search(node: AccessibilityNodeInfo?, depth: Int) {
-                      if (node == null || depth > 40) return
+                      if (node == null || depth > 45) return
                       val rect = Rect(); node.getBoundsInScreen(rect)
                       if (rect.width() > 10 && rect.height() > 10) {
-                          val rawText = node.text?.toString()?.trim().takeIf { !it.isNullOrEmpty() } ?: node.contentDescription?.toString()?.trim()
-                          if (!rawText.isNullOrEmpty() && rawText.length >= 2) {
+                          val rawText = node.text?.toString()?.trim().takeIf { !it.isNullOrEmpty() && !isChatNoiseText(it) }
+                              ?: node.contentDescription?.toString()?.trim().takeIf { !it.isNullOrEmpty() && !isChatNoiseText(it) }
+                          if (!rawText.isNullOrEmpty()) {
                               val area = rect.width().toLong() * rect.height().toLong()
                               if (area < maxAllowedArea) {
-                                  if (rect.contains(x, y)) { if (area < smallestExactArea) { smallestExactArea = area; bestExact = FoundTextNode(rawText, Rect(rect)) } }
-                                  else if (bestExact == null) {
+                                  if (rect.contains(x, y)) {
+                                      if (area < smallestExactArea) { smallestExactArea = area; bestExact = FoundTextNode(rawText, Rect(rect)) }
+                                  } else if (bestExact == null) {
                                       val dx = when { x < rect.left -> (rect.left - x).toDouble(); x > rect.right -> (x - rect.right).toDouble(); else -> 0.0 }
                                       val dy = when { y < rect.top -> (rect.top - y).toDouble(); y > rect.bottom -> (y - rect.bottom).toDouble(); else -> 0.0 }
                                       val d = hypot(dx, dy)
@@ -4355,58 +4225,44 @@ jobs:
                   val node = findTextNodeAt(dropX, dropY)
                   if (node != null) {
                       quickChatSourceText = node.text
-                      val cacheKey = "$targetLang|${node.text}"
+                      val cacheKey = "INSTANT|$targetLang|${node.text}"
                       chatCache[cacheKey]?.let { cached -> showQuickChatOverlay(cached, node.bounds, false); return }
                       val session = ++quickChatSessionId
-                      val isUrduOrArabic = containsArabicOrUrdu(node.text) || targetLang == "Urdu" || targetLang == "Arabic"
-                      showQuickChatOverlay("Translating...", node.bounds, true)
+                      showQuickChatOverlay("...", node.bounds, true)
                       serviceScope.launch {
                           try {
-                              val fast = withContext(Dispatchers.IO) { callInstantWebTranslate(node.text, isUrduOrArabic) }
+                              // Pure Hi-Translate style: ONLY direct translation, NO pronunciation, NO original repeat -> super fast!
+                              val fast = withContext(Dispatchers.IO) { callInstantWebTranslate(node.text, includeRoman = false) }
                               if (fast != null && quickChatSessionId == session) {
                                   chatCache[cacheKey] = fast
-                                  TranslationHistoryManager.addEntry(this@MutarzimAccessibilityService, fast, targetLang, "Chat")
-                                  showQuickChatOverlay(fast, node.bounds, false)
-                                  // 0-sec Instant Chat default: stop immediately once instant translation is displayed!
+                                  TranslationHistoryManager.addEntry(this@MutarzimAccessibilityService, "${node.text}\n➜ $fast", targetLang, "Chat")
+                                  if (quickChatOverlayView != null) updateQuickChatText(fast, false)
+                                  else showQuickChatOverlay(fast, node.bounds, false)
                                   return@launch
                               }
-                              val ai = withContext(Dispatchers.IO) { translateChatWithGeminiFast(node.text, isUrduOrArabic) }
-                              val finalRes = ai ?: fast ?: "Network slow. Tap & try again."
+                              val ai = withContext(Dispatchers.IO) { translateChatWithGeminiFast(node.text) }
+                              val finalRes = ai ?: "No internet. Try again."
                               chatCache[cacheKey] = finalRes
                               if (quickChatSessionId == session) {
                                   if (quickChatOverlayView != null) updateQuickChatText(finalRes, false)
                                   else showQuickChatOverlay(finalRes, node.bounds, false)
                               }
                           } catch (_: Exception) {
-                              if (quickChatSessionId == session && quickChatOverlayView != null) updateQuickChatText("Connection timeout.", false)
+                              if (quickChatSessionId == session && quickChatOverlayView != null) updateQuickChatText("Network timeout.", false)
                           }
                       }
                       return
                   }
                   if (isTranslating) return
                   quickChatSourceText = ""
-                  val spotRect = Rect((screenWidth * 0.08f).toInt(), (dropY - 140).coerceAtLeast(80), (screenWidth * 0.92f).toInt(), (dropY + 140).coerceAtMost(screenHeight - 80))
+                  val spotRect = Rect((screenWidth * 0.08f).toInt(), (dropY - 120).coerceAtLeast(80), (screenWidth * 0.92f).toInt(), (dropY + 120).coerceAtMost(screenHeight - 80))
                   captureRegionAndTranslate(spotRect, spotRect)
               }
 
-              private fun translateChatWithGeminiFast(text: String, isUrduOrArabic: Boolean): String? {
+              private fun translateChatWithGeminiFast(text: String): String? {
                   if (!ApiKeyManager.hasAnyConfiguredKey(this)) return null
-                  val prompt = if (isUrduOrArabic) {
-                      """
-                      Translate this chat message into natural $targetLang.
-                      Output STRICTLY in this exact 3-line order with NO labels and NO markdown:
-                      Line 1: Exact original message as given (Urdu/Arabic script if source is Urdu/Arabic)
-                      Line 2: • [Clear Roman/English pronunciation of the Urdu/Arabic text]
-                      Line 3: ➜ [Smooth natural $targetLang translation]
-
-                      Message:
-                      $text
-                      """.trimIndent()
-                  } else {
-                      "Translate concisely into natural $targetLang. Output ONLY the translation:\n$text"
-                  }
-                  val out = ApiKeyManager.callGemini(this, fastHttpClient, null, prompt, forceFastModel = true, temperature = 0.15, maxOutputTokens = 320, maxTotalAttempts = 2).text
-                  return out?.let { normalizeTranslationOutput(it) }
+                  val prompt = "Translate naturally into $targetLang. Output ONLY the translated text (no original text, no pronunciation, no labels):\n$text"
+                  return ApiKeyManager.callGemini(this, fastHttpClient, null, prompt, forceFastModel = true, temperature = 0.1, maxOutputTokens = 200, maxTotalAttempts = 2).text?.trim()
               }
 
               private fun callInstantWebTranslate(text: String, includeRoman: Boolean = false): String? {
@@ -4486,7 +4342,8 @@ jobs:
                   container.addView(ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, scrollHeight); addView(tvBody) })
 
                   val boxWidth = targetRect.width().coerceIn((225 * dp).toInt(), (screenWidth * 0.88f).toInt())
-                  val params = WindowManager.LayoutParams(boxWidth, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply {
+                  container.setOnTouchListener { _, ev -> if (ev.action == MotionEvent.ACTION_OUTSIDE) { voicePlayer?.stop(); removeQuickChatOverlay(); true } else false }
+                  val params = WindowManager.LayoutParams(boxWidth, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply {
                       gravity = Gravity.TOP or Gravity.START
                       x = targetRect.left.coerceIn((14 * dp).toInt(), (screenWidth - boxWidth - (14 * dp).toInt()).coerceAtLeast(14))
                       y = targetRect.top.coerceIn((68 * dp).toInt(), screenHeight - (220 * dp).toInt())
@@ -4615,18 +4472,11 @@ jobs:
                   }, 35)
               }
 
-              private fun buildSystemInstruction(): String {
-                  return if (modeIdx == 1) {
-                      """
-                      Read all text in the image and translate quickly and clearly into $targetLang.
-                      For each sentence, output strictly in this order (NO labels, NO markdown):
-                      1st line: Exact original sentence.
-                      2nd line (if original OR $targetLang is Urdu or Arabic): "• " + short Roman/English pronunciation.
-                      3rd line: "➜ " + clear $targetLang translation.
-                      Leave ONE blank line between sentences. No intro.
-                      """.trimIndent()
-                  } else {
-                      """
+              private fun buildSystemInstruction(isQuickChat: Boolean): String {
+                  if (isQuickChat) {
+                      return "Read the main chat message in this image and output ONLY its direct natural $targetLang translation. No original text, no pronunciation, no labels."
+                  }
+                  return """
                       You are a master multilingual book translator translating into deeply natural, eloquent $targetLang.
                       Break the text into individual sentences. For EVERY sentence, output STRICTLY in this exact 3-line order with NO extra labels, NO numbering, and NO markdown asterisks:
                       1st line: Exact original sentence in its original script (e.g. Urdu or Arabic script — NEVER skip this line).
@@ -4639,25 +4489,25 @@ jobs:
                       ➜ জ্ঞান অর্জন করা প্রত্যেক মুসলমানের ওপর ফরজ।
 
                       Leave ONE blank line between sentence blocks. Do not write any intro or summary.
-                      """.trimIndent()
-                  }
+                  """.trimIndent()
               }
 
               private fun callGeminiImageMultiKey(bitmap: Bitmap, isQuickChat: Boolean): String {
-                  val stream = ByteArrayOutputStream(); bitmap.compress(Bitmap.CompressFormat.JPEG, if (isQuickChat) 52 else 78, stream)
+                  val stream = ByteArrayOutputStream(); bitmap.compress(Bitmap.CompressFormat.JPEG, if (isQuickChat) 48 else 78, stream)
                   val b64 = Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
+                  val userPrompt = if (isQuickChat) "Output ONLY the $targetLang translation of the message." else "Read every word in this image and translate into $targetLang following the exact 3-line format (Original, then • Roman pronunciation, then ➜ $targetLang translation)."
                   val res = ApiKeyManager.callGemini(
                       this, if (isQuickChat) fastHttpClient else httpClient,
-                      buildSystemInstruction(),
-                      "Read every word in this image and translate into $targetLang following the exact 3-line format (Original, then • Roman pronunciation, then ➜ $targetLang translation).",
+                      buildSystemInstruction(isQuickChat),
+                      userPrompt,
                       "image/jpeg", b64,
                       preferQuality = false,
-                      forceFastModel = isQuickChat || (modeIdx == 1),
-                      temperature = 0.18,
-                      maxOutputTokens = if (isQuickChat) 320 else 4096,
+                      forceFastModel = isQuickChat,
+                      temperature = if (isQuickChat) 0.1 else 0.18,
+                      maxOutputTokens = if (isQuickChat) 180 else 4096,
                       maxTotalAttempts = if (isQuickChat) 2 else 4
                   )
-                  return res.text?.let { normalizeTranslationOutput(it) } ?: "Error: ${res.error}"
+                  return if (isQuickChat) (res.text?.trim() ?: "Error: ${res.error}") else (res.text?.let { normalizeTranslationOutput(it) } ?: "Error: ${res.error}")
               }
 
               private fun formatDisplayText(rawText: String, isLoading: Boolean): CharSequence {
@@ -5152,9 +5002,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v25.0"
+          TAG="v26.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
-            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Clean Gemini-only setup with simplified 2 Translation Modes (Study All-in-One & Instant), plus Noto Nastaliq Urdu, Male Voice, Tap-to-Word Meaning, Offline History/Bookmarks, Bangla Typing Memory, and Backup/Restore."
+            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "True Hi-Translate 0-sec pure instant chat translation (no pronunciation/delay), plus sleek modern Home UI with Three-Dot Settings menu."
           fi
