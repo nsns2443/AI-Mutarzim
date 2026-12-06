@@ -81,8 +81,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 22
-                  versionName = "22.0"
+                  versionCode = 23
+                  versionName = "23.0"
               }
 
               buildTypes {
@@ -368,7 +368,7 @@ jobs:
                           android:paddingTop="4dp"
                           android:paddingRight="10dp"
                           android:paddingBottom="4dp"
-                          android:text="v22.0"
+                          android:text="v23.0"
                           android:textColor="#38BDF8"
                           android:textSize="12sp"
                           android:textStyle="bold" />
@@ -398,27 +398,149 @@ jobs:
                   <TextView
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
-                      android:text="API Keys (One per line for automatic rotation)"
+                      android:text="AI Provider Mode (Separate or Auto Mix)"
+                      android:textColor="#38BDF8"
+                      android:textSize="14sp"
+                      android:textStyle="bold" />
+
+                  <Spinner
+                      android:id="@+id/spinnerProvider"
+                      android:layout_width="match_parent"
+                      android:layout_height="46dp"
+                      android:layout_marginTop="6dp"
+                      android:layout_marginBottom="12dp"
+                      android:background="#1E293B"
+                      android:padding="8dp" />
+
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="Claude API Key(s) (Anthropic — sk-ant-...)"
+                      android:textColor="#FDE047"
+                      android:textSize="13sp"
+                      android:textStyle="bold" />
+
+                  <EditText
+                      android:id="@+id/etClaudeKey"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="6dp"
+                      android:layout_marginBottom="10dp"
+                      android:background="#1E293B"
+                      android:gravity="top|start"
+                      android:hint="Paste Claude API Key(s) (optional, one per line)..."
+                      android:inputType="textMultiLine|textNoSuggestions"
+                      android:minLines="2"
+                      android:maxLines="4"
+                      android:scrollbars="vertical"
+                      android:padding="10dp"
+                      android:textColor="#FFFFFF"
+                      android:textColorHint="#64748B"
+                      android:textSize="12.5sp" />
+
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="Gemini API Key(s) (Google AI Studio — one per line)"
                       android:textColor="#E2E8F0"
-                      android:textSize="13.5sp"
+                      android:textSize="13sp"
                       android:textStyle="bold" />
 
                   <EditText
                       android:id="@+id/etApiKey"
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
-                      android:layout_marginTop="8dp"
+                      android:layout_marginTop="6dp"
+                      android:layout_marginBottom="10dp"
                       android:background="#1E293B"
                       android:gravity="top|start"
-                      android:hint="Paste API Key(s) here (one per line)..."
+                      android:hint="Paste Gemini API Key(s) (optional, one per line)..."
                       android:inputType="textMultiLine|textNoSuggestions"
-                      android:minLines="3"
-                      android:maxLines="6"
+                      android:minLines="2"
+                      android:maxLines="5"
                       android:scrollbars="vertical"
-                      android:padding="12dp"
+                      android:padding="10dp"
                       android:textColor="#FFFFFF"
                       android:textColorHint="#64748B"
-                      android:textSize="13sp" />
+                      android:textSize="12.5sp" />
+
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="ChatGPT / OpenAI API Key(s) (sk-...)"
+                      android:textColor="#4ADE80"
+                      android:textSize="13sp"
+                      android:textStyle="bold" />
+
+                  <EditText
+                      android:id="@+id/etOpenAiKey"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="6dp"
+                      android:layout_marginBottom="10dp"
+                      android:background="#1E293B"
+                      android:gravity="top|start"
+                      android:hint="Paste OpenAI API Key(s) (optional, one per line)..."
+                      android:inputType="textMultiLine|textNoSuggestions"
+                      android:minLines="2"
+                      android:maxLines="4"
+                      android:scrollbars="vertical"
+                      android:padding="10dp"
+                      android:textColor="#FFFFFF"
+                      android:textColorHint="#64748B"
+                      android:textSize="12.5sp" />
+
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="3rd-Party Custom API (OpenRouter / Groq / DeepSeek)"
+                      android:textColor="#C084FC"
+                      android:textSize="13sp"
+                      android:textStyle="bold" />
+
+                  <EditText
+                      android:id="@+id/etCustomBaseUrl"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="6dp"
+                      android:background="#1E293B"
+                      android:hint="Base URL (e.g. https://openrouter.ai/api/v1/chat/completions)"
+                      android:inputType="textUri|textNoSuggestions"
+                      android:singleLine="true"
+                      android:padding="10dp"
+                      android:textColor="#FFFFFF"
+                      android:textColorHint="#64748B"
+                      android:textSize="12.5sp" />
+
+                  <EditText
+                      android:id="@+id/etCustomModel"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="6dp"
+                      android:background="#1E293B"
+                      android:hint="Model ID (e.g. anthropic/claude-sonnet-4.5 or gpt-4o-mini)"
+                      android:inputType="textNoSuggestions"
+                      android:singleLine="true"
+                      android:padding="10dp"
+                      android:textColor="#FFFFFF"
+                      android:textColorHint="#64748B"
+                      android:textSize="12.5sp" />
+
+                  <EditText
+                      android:id="@+id/etCustomApiKey"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="6dp"
+                      android:background="#1E293B"
+                      android:gravity="top|start"
+                      android:hint="Paste 3rd-Party API Key(s) (optional)..."
+                      android:inputType="textMultiLine|textNoSuggestions"
+                      android:minLines="1"
+                      android:maxLines="3"
+                      android:padding="10dp"
+                      android:textColor="#FFFFFF"
+                      android:textColorHint="#64748B"
+                      android:textSize="12.5sp" />
 
                   <LinearLayout
                       android:layout_width="match_parent"
@@ -806,7 +928,7 @@ jobs:
                       android:background="#1E293B"
                       android:lineSpacingExtra="5dp"
                       android:padding="14dp"
-                      android:text="What's New in v22.0:\n1. Fixed Gboard-style suggestion bar (zero jumping) + compact language switcher &amp; zero key vibration.\n2. Noto Nastaliq Urdu font for Urdu translations.\n3. Rate-limit-free direct in-app GitHub updater with download progress."
+                      android:text="What's New in v23.0:\n1. Multi-AI Engine: Use Claude, Gemini, ChatGPT, or any 3rd-Party OpenAI-compatible API separately or together (Auto Mix).\n2. 0-Sec Instant Chat Translation by default + Deep Book Quality on Drag.\n3. Gboard-grade Bangla Typing Memory: learns your words &amp; predicts next words in 0ms."
                       android:textColor="#94A3B8"
                       android:textSize="12.5sp" />
 
@@ -934,13 +1056,17 @@ jobs:
                   val langCode = detectLangCode(clean)
                   val prefs = context.getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
                   val voiceEngineIdx = prefs.getInt("voice_engine_idx", 0) // 0 = AI Teacher, 1 = Offline Free
-                  val keys = ApiKeyManager.getKeys(context)
+                  val geminiKeys = ApiKeyManager.getKeys(context)
+                  val openAiKeys = ApiKeyManager.getOpenAiKeys(context)
 
-                  if (voiceEngineIdx == 0 && keys.isNotEmpty()) {
+                  if (voiceEngineIdx == 0 && (geminiKeys.isNotEmpty() || openAiKeys.isNotEmpty())) {
                       Toast.makeText(context, "Preparing voice...", Toast.LENGTH_SHORT).show()
                       activeJob = scope.launch {
                           val audioFile = withContext(Dispatchers.IO) {
-                              fetchGeminiTeacherAudio(clean.take(2200), keys, langCode)
+                              var file: File? = null
+                              if (geminiKeys.isNotEmpty()) file = fetchGeminiTeacherAudio(clean.take(2200), geminiKeys, langCode)
+                              if (file == null && openAiKeys.isNotEmpty()) file = fetchOpenAiMaleAudio(clean.take(2200), openAiKeys, langCode)
+                              file
                           }
                           if (!isActive || currentPlayId != playId) return@launch
                           if (audioFile != null && audioFile.exists()) {
@@ -1117,6 +1243,39 @@ jobs:
                   return null
               }
 
+              private fun fetchOpenAiMaleAudio(text: String, keys: List<String>, langCode: String): File? {
+                  val cacheKey = "mutarzim_male_oa_${langCode}_${text.hashCode()}"
+                  val cachedMp3 = File(context.cacheDir, "$cacheKey.mp3")
+                  if (cachedMp3.exists() && cachedMp3.length() > 100) return cachedMp3
+                  for (apiKey in keys.take(2)) {
+                      for (ttsModel in listOf("gpt-4o-mini-tts", "tts-1")) {
+                          try {
+                              val bodyJson = JSONObject().apply {
+                                  put("model", ttsModel)
+                                  put("voice", "onyx")
+                                  put("input", text)
+                                  put("response_format", "mp3")
+                              }
+                              val req = Request.Builder()
+                                  .url("https://api.openai.com/v1/audio/speech")
+                                  .header("Authorization", "Bearer $apiKey")
+                                  .post(bodyJson.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                                  .build()
+                              ttsClient.newCall(req).execute().use { resp ->
+                                  if (!resp.isSuccessful) return@use
+                                  val bytes = resp.body?.bytes() ?: return@use
+                                  if (bytes.size > 200) {
+                                      FileOutputStream(cachedMp3).use { it.write(bytes) }
+                                      trimAudioCache()
+                                      return cachedMp3
+                                  }
+                              }
+                          } catch (_: Exception) {}
+                      }
+                  }
+                  return null
+              }
+
               private fun trimAudioCache() {
                   try {
                       val files = context.cacheDir.listFiles { f -> f.name.startsWith("mutarzim_male_") } ?: return
@@ -1168,7 +1327,9 @@ jobs:
           package com.aimutarzim.translator
 
           import android.content.Context
+          import android.util.Base64
           import okhttp3.MediaType.Companion.toMediaType
+          import okhttp3.MultipartBody
           import okhttp3.OkHttpClient
           import okhttp3.Request
           import okhttp3.RequestBody.Companion.toRequestBody
@@ -1182,8 +1343,23 @@ jobs:
 
               const val MODEL_FAST = "gemini-3.5-flash-lite"
               const val MODEL_QUALITY = "gemini-3.8-flash"
+              const val CLAUDE_FAST = "claude-haiku-4-5-20251001"
+              const val CLAUDE_QUALITY = "claude-sonnet-4-6"
+              const val CLAUDE_QUALITY_BACKUP = "claude-sonnet-4-5-20250929"
+              const val OPENAI_FAST = "gpt-5-mini"
+              const val OPENAI_FAST_BACKUP = "gpt-4.1-mini"
+              const val OPENAI_QUALITY = "gpt-5"
+              const val OPENAI_QUALITY_BACKUP = "gpt-4.1"
+
               const val LIMIT_FAST_PER_DAY = 500
               const val LIMIT_QUALITY_PER_DAY = 20
+
+              const val PROVIDER_AUTO_CLAUDE = 0
+              const val PROVIDER_AUTO_GEMINI = 1
+              const val PROVIDER_CLAUDE_ONLY = 2
+              const val PROVIDER_GEMINI_ONLY = 3
+              const val PROVIDER_OPENAI_ONLY = 4
+              const val PROVIDER_CUSTOM_ONLY = 5
 
               private const val PREF_NAME = "ai_mutarzim_prefs"
               private const val KEY_USAGE_DATE = "api_usage_date"
@@ -1219,9 +1395,20 @@ jobs:
                   context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit().putString(KEY_STATS_JSON, stats.toString()).apply()
               }
 
-              fun getKeys(context: Context): List<String> {
-                  val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-                  return (prefs.getString("api_key", "") ?: "").split("\n", ",", " ").map { it.trim() }.filter { it.isNotEmpty() }
+              private fun parseKeyList(raw: String?): List<String> =
+                  (raw ?: "").split("\n", ",", " ").map { it.trim() }.filter { it.isNotEmpty() }
+
+              fun getKeys(context: Context): List<String> = parseKeyList(context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString("api_key", ""))
+              fun getClaudeKeys(context: Context): List<String> = parseKeyList(context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString("claude_api_key", ""))
+              fun getOpenAiKeys(context: Context): List<String> = parseKeyList(context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString("openai_api_key", ""))
+              fun getCustomKeys(context: Context): List<String> = parseKeyList(context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString("custom_api_key", ""))
+              fun getCustomBaseUrl(context: Context): String = (context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString("custom_base_url", "") ?: "").trim()
+              fun getCustomModel(context: Context): String = (context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString("custom_model", "") ?: "").trim()
+              fun getProviderModeIdx(context: Context): Int = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getInt("provider_mode_idx", PROVIDER_AUTO_CLAUDE)
+
+              fun hasAnyConfiguredKey(context: Context): Boolean {
+                  val hasCustom = getCustomKeys(context).isNotEmpty() && getCustomBaseUrl(context).isNotEmpty() && getCustomModel(context).isNotEmpty()
+                  return getKeys(context).isNotEmpty() || getClaudeKeys(context).isNotEmpty() || getOpenAiKeys(context).isNotEmpty() || hasCustom
               }
 
               fun maskKey(key: String): String = if (key.length <= 10) key.take(4) + "***" else "${key.take(6)}...${key.takeLast(4)}"
@@ -1275,6 +1462,13 @@ jobs:
               }
 
               @Synchronized
+              private fun recordLastUsed(context: Context, modelLabel: String) {
+                  val timeStr = SimpleDateFormat("hh:mm:ss a", Locale.US).format(Date())
+                  context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
+                      .putString(KEY_LAST_MODEL, modelLabel).putString(KEY_LAST_TIME, timeStr).apply()
+              }
+
+              @Synchronized
               private fun recordSuccess(context: Context, key: String, keyIdx: Int, model: String) {
                   val stats = ensureToday(context)
                   val id = keyId(key)
@@ -1323,8 +1517,257 @@ jobs:
                   temperature: Double = 0.2, maxOutputTokens: Int = 2048,
                   maxTotalAttempts: Int = 6
               ): GeminiResult {
+                  if (!hasAnyConfiguredKey(context)) {
+                      return GeminiResult(null, "Please add at least one API Key (Claude, Gemini, ChatGPT, or Custom) in Mutarzim app.")
+                  }
+
+                  // Audio dictation routing: Gemini native audio OR OpenAI Whisper transcription
+                  if (inlineMimeType != null && inlineMimeType.startsWith("audio/") && inlineBase64Data != null) {
+                      var lastAudioErr = "Voice dictation needs a Gemini or OpenAI API key."
+                      if (getKeys(context).isNotEmpty()) {
+                          val gRes = callGeminiDirect(context, httpClient, sysPrompt, userText, inlineMimeType, inlineBase64Data, preferQuality, forceFastModel, temperature, maxOutputTokens, maxTotalAttempts)
+                          if (!gRes.text.isNullOrBlank()) return gRes
+                          lastAudioErr = gRes.error
+                      }
+                      if (getOpenAiKeys(context).isNotEmpty()) {
+                          val oaRes = transcribeWithOpenAi(context, httpClient, inlineBase64Data)
+                          if (!oaRes.text.isNullOrBlank()) return oaRes
+                          lastAudioErr = oaRes.error
+                      }
+                      return GeminiResult(null, lastAudioErr)
+                  }
+
+                  val providerMode = getProviderModeIdx(context)
+                  val providerOrder = when (providerMode) {
+                      PROVIDER_AUTO_CLAUDE -> listOf("claude", "gemini", "openai", "custom")
+                      PROVIDER_AUTO_GEMINI -> listOf("gemini", "claude", "openai", "custom")
+                      PROVIDER_CLAUDE_ONLY -> listOf("claude")
+                      PROVIDER_GEMINI_ONLY -> listOf("gemini")
+                      PROVIDER_OPENAI_ONLY -> listOf("openai")
+                      PROVIDER_CUSTOM_ONLY -> listOf("custom")
+                      else -> listOf("claude", "gemini", "openai", "custom")
+                  }
+
+                  val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                  val useQuality = !forceFastModel && (preferQuality || prefs.getInt("model_pref_idx", 0) == 1)
+                  var lastErr = "Selected AI provider has no API key configured."
+
+                  for (provider in providerOrder) {
+                      val res = when (provider) {
+                          "claude" -> {
+                              val keys = getClaudeKeys(context)
+                              if (keys.isEmpty()) continue
+                              callClaudeProvider(context, httpClient, keys, sysPrompt, userText, inlineMimeType, inlineBase64Data, useQuality, forceFastModel, temperature, maxOutputTokens)
+                          }
+                          "gemini" -> {
+                              if (getKeys(context).isEmpty()) continue
+                              callGeminiDirect(context, httpClient, sysPrompt, userText, inlineMimeType, inlineBase64Data, preferQuality, forceFastModel, temperature, maxOutputTokens, maxTotalAttempts)
+                          }
+                          "openai" -> {
+                              val keys = getOpenAiKeys(context)
+                              if (keys.isEmpty()) continue
+                              val models = if (forceFastModel) listOf(OPENAI_FAST, OPENAI_FAST_BACKUP)
+                              else if (useQuality) listOf(OPENAI_QUALITY, OPENAI_QUALITY_BACKUP, OPENAI_FAST)
+                              else listOf(OPENAI_FAST, OPENAI_FAST_BACKUP)
+                              callOpenAiCompatibleProvider(context, httpClient, "https://api.openai.com/v1/chat/completions", keys, models, sysPrompt, userText, inlineMimeType, inlineBase64Data, temperature, maxOutputTokens, isOfficialOpenAi = true)
+                          }
+                          "custom" -> {
+                              val keys = getCustomKeys(context)
+                              val baseUrl = getCustomBaseUrl(context)
+                              val customModel = getCustomModel(context)
+                              if (keys.isEmpty() || baseUrl.isEmpty() || customModel.isEmpty()) continue
+                              val endpoint = when {
+                                  baseUrl.endsWith("/chat/completions") -> baseUrl
+                                  baseUrl.endsWith("/") -> "${baseUrl}chat/completions"
+                                  else -> "$baseUrl/chat/completions"
+                              }
+                              callOpenAiCompatibleProvider(context, httpClient, endpoint, keys, listOf(customModel), sysPrompt, userText, inlineMimeType, inlineBase64Data, temperature, maxOutputTokens, isOfficialOpenAi = false)
+                          }
+                          else -> continue
+                      }
+                      if (!res.text.isNullOrBlank()) return res
+                      if (res.error.isNotBlank()) lastErr = res.error
+                  }
+                  return GeminiResult(null, lastErr)
+              }
+
+              private fun callClaudeProvider(
+                  context: Context, httpClient: OkHttpClient, keys: List<String>,
+                  sysPrompt: String?, userText: String,
+                  inlineMimeType: String?, inlineBase64Data: String?,
+                  useQuality: Boolean, forceFastModel: Boolean,
+                  temperature: Double, maxOutputTokens: Int
+              ): GeminiResult {
+                  val models = when {
+                      forceFastModel -> listOf(CLAUDE_FAST)
+                      useQuality -> listOf(CLAUDE_QUALITY, CLAUDE_QUALITY_BACKUP, CLAUDE_FAST)
+                      else -> listOf(CLAUDE_FAST, CLAUDE_QUALITY)
+                  }
+                  var lastErr = "Claude API error"
+                  for (model in models) {
+                      for ((idx, apiKey) in keys.withIndex()) {
+                          try {
+                              val contentArr = JSONArray().apply {
+                                  if (inlineMimeType != null && inlineBase64Data != null && inlineMimeType.startsWith("image/")) {
+                                      put(JSONObject().apply {
+                                          put("type", "image")
+                                          put("source", JSONObject().apply {
+                                              put("type", "base64")
+                                              put("media_type", inlineMimeType)
+                                              put("data", inlineBase64Data)
+                                          })
+                                      })
+                                  }
+                                  put(JSONObject().apply { put("type", "text"); put("text", userText) })
+                              }
+                              val body = JSONObject().apply {
+                                  put("model", model)
+                                  put("max_tokens", maxOutputTokens.coerceAtMost(4096))
+                                  put("temperature", temperature)
+                                  if (!sysPrompt.isNullOrBlank()) put("system", sysPrompt)
+                                  put("messages", JSONArray().put(JSONObject().apply {
+                                      put("role", "user")
+                                      put("content", contentArr)
+                                  }))
+                              }
+                              val req = Request.Builder()
+                                  .url("https://api.anthropic.com/v1/messages")
+                                  .header("x-api-key", apiKey)
+                                  .header("anthropic-version", "2023-06-01")
+                                  .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                                  .build()
+                              httpClient.newCall(req).execute().use { resp ->
+                                  val respStr = resp.body?.string() ?: ""
+                                  if (resp.isSuccessful) {
+                                      val arr = JSONObject(respStr).optJSONArray("content")
+                                      val outSb = StringBuilder()
+                                      if (arr != null) for (i in 0 until arr.length()) {
+                                          val blk = arr.optJSONObject(i)
+                                          if (blk?.optString("type") == "text") outSb.append(blk.optString("text", ""))
+                                      }
+                                      val out = outSb.toString().trim()
+                                      if (out.isNotEmpty()) {
+                                          recordLastUsed(context, model)
+                                          return GeminiResult(out, "", idx, model)
+                                      }
+                                  } else {
+                                      lastErr = try { "Claude: " + JSONObject(respStr).getJSONObject("error").getString("message") } catch (_: Exception) { "Claude HTTP ${resp.code}" }
+                                  }
+                              }
+                          } catch (e: Exception) { lastErr = "Claude: ${e.localizedMessage ?: "Network timeout"}" }
+                      }
+                  }
+                  return GeminiResult(null, lastErr)
+              }
+
+              private fun callOpenAiCompatibleProvider(
+                  context: Context, httpClient: OkHttpClient, endpoint: String,
+                  keys: List<String>, models: List<String>,
+                  sysPrompt: String?, userText: String,
+                  inlineMimeType: String?, inlineBase64Data: String?,
+                  temperature: Double, maxOutputTokens: Int, isOfficialOpenAi: Boolean
+              ): GeminiResult {
+                  var lastErr = "API error"
+                  for (model in models) {
+                      for ((idx, apiKey) in keys.withIndex()) {
+                          try {
+                              val messages = JSONArray()
+                              if (!sysPrompt.isNullOrBlank()) {
+                                  messages.put(JSONObject().apply { put("role", "system"); put("content", sysPrompt) })
+                              }
+                              if (inlineMimeType != null && inlineBase64Data != null && inlineMimeType.startsWith("image/")) {
+                                  val userParts = JSONArray().apply {
+                                      put(JSONObject().apply { put("type", "text"); put("text", userText) })
+                                      put(JSONObject().apply {
+                                          put("type", "image_url")
+                                          put("image_url", JSONObject().put("url", "data:$inlineMimeType;base64,$inlineBase64Data"))
+                                      })
+                                  }
+                                  messages.put(JSONObject().apply { put("role", "user"); put("content", userParts) })
+                              } else {
+                                  messages.put(JSONObject().apply { put("role", "user"); put("content", userText) })
+                              }
+                              val body = JSONObject().apply {
+                                  put("model", model)
+                                  put("messages", messages)
+                                  if (isOfficialOpenAi && model.startsWith("gpt-5")) {
+                                      put("max_completion_tokens", maxOutputTokens)
+                                  } else {
+                                      put("max_tokens", maxOutputTokens)
+                                      put("temperature", temperature)
+                                  }
+                              }
+                              val reqBuilder = Request.Builder()
+                                  .url(endpoint)
+                                  .header("Authorization", "Bearer $apiKey")
+                                  .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                              if (!isOfficialOpenAi) {
+                                  reqBuilder.header("HTTP-Referer", "https://github.com/nsns2443/AI-Mutarzim")
+                                  reqBuilder.header("X-Title", "Mutarzim Translator")
+                              }
+                              httpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                                  val respStr = resp.body?.string() ?: ""
+                                  if (resp.isSuccessful) {
+                                      val out = JSONObject(respStr)
+                                          .getJSONArray("choices").getJSONObject(0)
+                                          .getJSONObject("message").getString("content").trim()
+                                      if (out.isNotEmpty()) {
+                                          recordLastUsed(context, model)
+                                          return GeminiResult(out, "", idx, model)
+                                      }
+                                  } else {
+                                      lastErr = try { JSONObject(respStr).getJSONObject("error").getString("message") } catch (_: Exception) { "HTTP ${resp.code}" }
+                                  }
+                              }
+                          } catch (e: Exception) { lastErr = e.localizedMessage ?: "Network timeout" }
+                      }
+                  }
+                  return GeminiResult(null, lastErr)
+              }
+
+              private fun transcribeWithOpenAi(context: Context, httpClient: OkHttpClient, audioB64: String): GeminiResult {
+                  val keys = getOpenAiKeys(context)
+                  val audioBytes = try { Base64.decode(audioB64, Base64.DEFAULT) } catch (_: Exception) { return GeminiResult(null, "Audio decode failed") }
+                  var lastErr = "OpenAI voice error"
+                  for (apiKey in keys.take(2)) {
+                      for (sttModel in listOf("gpt-4o-mini-transcribe", "whisper-1")) {
+                          try {
+                              val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
+                                  .addFormDataPart("model", sttModel)
+                                  .addFormDataPart("file", "voice.m4a", audioBytes.toRequestBody("audio/mp4".toMediaType()))
+                                  .build()
+                              val req = Request.Builder()
+                                  .url("https://api.openai.com/v1/audio/transcriptions")
+                                  .header("Authorization", "Bearer $apiKey")
+                                  .post(multipart)
+                                  .build()
+                              httpClient.newCall(req).execute().use { resp ->
+                                  val respStr = resp.body?.string() ?: ""
+                                  if (resp.isSuccessful) {
+                                      val txt = JSONObject(respStr).optString("text", "").trim()
+                                      if (txt.isNotEmpty()) {
+                                          recordLastUsed(context, sttModel)
+                                          return GeminiResult(txt, "", 0, sttModel)
+                                      }
+                                  } else {
+                                      lastErr = "OpenAI STT HTTP ${resp.code}"
+                                  }
+                              }
+                          } catch (e: Exception) { lastErr = e.localizedMessage ?: "STT error" }
+                      }
+                  }
+                  return GeminiResult(null, lastErr)
+              }
+
+              private fun callGeminiDirect(
+                  context: Context, httpClient: OkHttpClient, sysPrompt: String?, userText: String,
+                  inlineMimeType: String? = null, inlineBase64Data: String? = null,
+                  preferQuality: Boolean = false, forceFastModel: Boolean = false,
+                  temperature: Double = 0.2, maxOutputTokens: Int = 2048,
+                  maxTotalAttempts: Int = 6
+              ): GeminiResult {
                   val keys = getKeys(context)
-                  if (keys.isEmpty()) return GeminiResult(null, "Please set your API Key in Mutarzim app.")
+                  if (keys.isEmpty()) return GeminiResult(null, "No Gemini API Key saved.")
                   val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
                   val models = when {
                       forceFastModel -> listOf(MODEL_FAST)
@@ -1695,7 +2138,16 @@ jobs:
                   "juktokkhor" to "যুক্তাক্ষর", "shikkha" to "শিক্ষা", "manush" to "মানুষ",
                   "kothin" to "কঠিন", "sohoj" to "সহজ", "dorkar" to "দরকার", "darkar" to "দরকার",
                   "parbo" to "পারবো", "parina" to "পারিনা", "thik" to "ঠিক", "vul" to "ভুল",
-                  "bhul" to "ভুল", "bujhte" to "বুঝতে", "chacchi" to "চাচ্ছি", "chai" to "চাই"
+                  "bhul" to "ভুল", "bujhte" to "বুঝতে", "chacchi" to "চাচ্ছি", "chai" to "চাই",
+                  "kmn" to "কেমন", "vlo" to "ভালো", "tmi" to "তুমি", "accha" to "আচ্ছা",
+                  "thikache" to "ঠিক আছে", "bujhlam" to "বুঝলাম", "jazakallah" to "জাযাকাল্লাহ",
+                  "assalamualaikum" to "আসসালামু আলাইকুম", "khub" to "খুব", "ekdom" to "একদম",
+                  "shotti" to "সত্যি", "hoyto" to "হয়তো", "karon" to "কারণ", "tarpor" to "তারপর",
+                  "age" to "আগে", "pore" to "পরে", "ekhane" to "এখানে", "okhane" to "ওখানে",
+                  "keu" to "কেউ", "kichu" to "কিছু", "shobai" to "সবাই", "sobcheye" to "সবচেয়ে",
+                  "bepar" to "ব্যাপার", "kotha" to "কথা", "lagbe" to "লাগবে", "dite" to "দিতে",
+                  "nite" to "নিতে", "ashte" to "আসতে", "jete" to "যেতে", "dekhte" to "দেখতে",
+                  "bolte" to "বলতে", "shunte" to "শুনতে", "inshaallah" to "ইনশাআল্লাহ", "khobor" to "খবর"
               )
 
               private val englishCorrections = mapOf(
@@ -1795,6 +2247,177 @@ jobs:
           }
           EOF
 
+
+          cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/TypingMemoryManager.kt
+          package com.aimutarzim.translator
+
+          import android.content.Context
+          import org.json.JSONObject
+
+          object TypingMemoryManager {
+              private const val PREF_NAME = "ai_mutarzim_prefs"
+              private const val KEY_WORD_MEM = "typing_mem_words_json"
+              private const val KEY_BIGRAM_MEM = "typing_mem_bigrams_json"
+              private const val MAX_WORD_ENTRIES = 600
+              private const val MAX_BIGRAM_ENTRIES = 350
+
+              private var wordMap: MutableMap<String, MutableMap<String, Int>>? = null
+              private var bigramMap: MutableMap<String, MutableMap<String, Int>>? = null
+              private val googleCache = object : LinkedHashMap<String, List<String>>(400, 0.75f, true) {
+                  override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<String>>?): Boolean = size > 400
+              }
+
+              private val defaultBanglaBigrams = mapOf(
+                  "আমি" to listOf("ভালো", "এখন", "যাচ্ছি", "করছি", "আছি"),
+                  "তুমি" to listOf("কেমন", "কোথায়", "কি", "এখন", "কখন"),
+                  "আপনি" to listOf("কেমন", "কোথায়", "কি", "এখন", "কখন"),
+                  "কেমন" to listOf("আছেন", "আছো", "লাগছে", "হলো"),
+                  "ভালো" to listOf("আছি", "আছেন", "লাগছে", "হয়েছে", "করে"),
+                  "আসসালামু" to listOf("আলাইকুম"),
+                  "ওয়ালাইকুম" to listOf("আসসালাম"),
+                  "আল্লাহ" to listOf("হাফেজ", "ভরসা", "তাআলা", "রহমত"),
+                  "ইনশাআল্লাহ" to listOf("হবে", "যাবো", "করবো", "ভালো"),
+                  "ধন্যবাদ" to listOf("ভাই", "আপনাকে", "অনেক"),
+                  "কি" to listOf("খবর", "করছো", "করছেন", "হয়েছে", "অবস্থা"),
+                  "এখন" to listOf("কোথায়", "কি", "বাসায়", "আছি", "অফিসে"),
+                  "অনেক" to listOf("ভালো", "ধন্যবাদ", "সুন্দর", "কাজ", "সময়"),
+                  "ঠিক" to listOf("আছে", "হয়েছে", "করে", "বলেছেন"),
+                  "কোনো" to listOf("সমস্যা", "কাজ", "খবর", "দরকার"),
+                  "আমার" to listOf("কাছে", "সাথে", "মনে", "কাজ", "নাম"),
+                  "তোমার" to listOf("সাথে", "কাছে", "খবর", "কাজ"),
+                  "আপনার" to listOf("সাথে", "কাছে", "কাজ", "নাম্বার")
+              )
+
+              @Synchronized
+              private fun ensureLoaded(context: Context) {
+                  if (wordMap != null && bigramMap != null) return
+                  val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                  val wm = mutableMapOf<String, MutableMap<String, Int>>()
+                  try {
+                      val root = JSONObject(prefs.getString(KEY_WORD_MEM, "{}") ?: "{}")
+                      val keys = root.keys()
+                      while (keys.hasNext()) {
+                          val k = keys.next()
+                          val inner = root.optJSONObject(k) ?: continue
+                          val map = mutableMapOf<String, Int>()
+                          val ik = inner.keys()
+                          while (ik.hasNext()) { val w = ik.next(); map[w] = inner.optInt(w, 1) }
+                          if (map.isNotEmpty()) wm[k] = map
+                      }
+                  } catch (_: Exception) {}
+
+                  val bm = mutableMapOf<String, MutableMap<String, Int>>()
+                  try {
+                      val root = JSONObject(prefs.getString(KEY_BIGRAM_MEM, "{}") ?: "{}")
+                      val keys = root.keys()
+                      while (keys.hasNext()) {
+                          val k = keys.next()
+                          val inner = root.optJSONObject(k) ?: continue
+                          val map = mutableMapOf<String, Int>()
+                          val ik = inner.keys()
+                          while (ik.hasNext()) { val w = ik.next(); map[w] = inner.optInt(w, 1) }
+                          if (map.isNotEmpty()) bm[k] = map
+                      }
+                  } catch (_: Exception) {}
+
+                  wordMap = wm
+                  bigramMap = bm
+              }
+
+              @Synchronized
+              private fun persistAsync(context: Context) {
+                  val wm = wordMap ?: return
+                  val bm = bigramMap ?: return
+                  val wJson = JSONObject()
+                  for ((k, v) in wm.entries.take(MAX_WORD_ENTRIES)) {
+                      val o = JSONObject()
+                      v.entries.sortedByDescending { it.value }.take(4).forEach { o.put(it.key, it.value) }
+                      wJson.put(k, o)
+                  }
+                  val bJson = JSONObject()
+                  for ((k, v) in bm.entries.take(MAX_BIGRAM_ENTRIES)) {
+                      val o = JSONObject()
+                      v.entries.sortedByDescending { it.value }.take(5).forEach { o.put(it.key, it.value) }
+                      bJson.put(k, o)
+                  }
+                  context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
+                      .putString(KEY_WORD_MEM, wJson.toString())
+                      .putString(KEY_BIGRAM_MEM, bJson.toString())
+                      .apply()
+              }
+
+              @Synchronized
+              fun getCachedGoogle(key: String): List<String>? = googleCache[key]
+
+              @Synchronized
+              fun putCachedGoogle(key: String, list: List<String>) {
+                  if (list.isNotEmpty()) googleCache[key] = list
+              }
+
+              @Synchronized
+              fun getLearnedMatches(context: Context, raw: String, limit: Int = 3): List<String> {
+                  if (raw.isEmpty()) return emptyList()
+                  ensureLoaded(context)
+                  val lower = raw.lowercase()
+                  val wm = wordMap ?: return emptyList()
+                  val out = mutableListOf<String>()
+                  wm[lower]?.entries?.sortedByDescending { it.value }?.forEach {
+                      if (it.key !in out && out.size < limit) out.add(it.key)
+                  }
+                  if (lower.length >= 2 && out.size < limit) {
+                      for ((k, v) in wm) {
+                          if (k != lower && k.startsWith(lower)) {
+                              val top = v.maxByOrNull { it.value }?.key
+                              if (top != null && top !in out) {
+                                  out.add(top)
+                                  if (out.size >= limit) break
+                              }
+                          }
+                      }
+                  }
+                  return out
+              }
+
+              @Synchronized
+              fun predictNextWords(context: Context, prevWord: String, isBangla: Boolean, limit: Int = 5): List<String> {
+                  val cleanPrev = prevWord.trim().trimEnd('।', '.', ',', '?', '!', '،', '۔')
+                  if (cleanPrev.isEmpty()) return emptyList()
+                  ensureLoaded(context)
+                  val out = mutableListOf<String>()
+                  val bm = bigramMap ?: return emptyList()
+                  bm[cleanPrev]?.entries?.sortedByDescending { it.value }?.forEach {
+                      if (it.key !in out && out.size < limit) out.add(it.key)
+                  }
+                  if (isBangla && out.size < limit) {
+                      defaultBanglaBigrams[cleanPrev]?.forEach {
+                          if (it !in out && out.size < limit) out.add(it)
+                      }
+                  }
+                  return out
+              }
+
+              @Synchronized
+              fun recordTypedWord(context: Context, rawInput: String, chosenWord: String, prevWord: String) {
+                  val chosen = chosenWord.trim()
+                  if (chosen.isEmpty() || chosen.length > 40) return
+                  ensureLoaded(context)
+                  val raw = rawInput.trim().lowercase()
+                  if (raw.length >= 2 && raw.length <= 24) {
+                      val wm = wordMap!!
+                      val bucket = wm.getOrPut(raw) { mutableMapOf() }
+                      bucket[chosen] = (bucket[chosen] ?: 0) + 1
+                  }
+                  val cleanPrev = prevWord.trim().trimEnd('।', '.', ',', '?', '!', '،', '۔')
+                  if (cleanPrev.isNotEmpty() && cleanPrev != chosen) {
+                      val bm = bigramMap!!
+                      val bucket = bm.getOrPut(cleanPrev) { mutableMapOf() }
+                      bucket[chosen] = (bucket[chosen] ?: 0) + 1
+                  }
+                  persistAsync(context)
+              }
+          }
+          EOF
+
           cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/MainActivity.kt
           package com.aimutarzim.translator
 
@@ -1833,6 +2456,12 @@ jobs:
               companion object { private const val GITHUB_REPO = "nsns2443/AI-Mutarzim" }
 
               private lateinit var etApiKey: EditText
+              private lateinit var etClaudeKey: EditText
+              private lateinit var etOpenAiKey: EditText
+              private lateinit var etCustomBaseUrl: EditText
+              private lateinit var etCustomModel: EditText
+              private lateinit var etCustomApiKey: EditText
+              private lateinit var spinnerProvider: Spinner
               private lateinit var spinnerLang: Spinner
               private lateinit var spinnerMode: Spinner
               private lateinit var spinnerModel: Spinner
@@ -1849,6 +2478,14 @@ jobs:
               private lateinit var btnSavedWords: Button
               private lateinit var btnCheckUpdate: Button
 
+              private val providerOptions = arrayOf(
+                  "Auto Mix (Claude -> Gemini -> ChatGPT -> Custom)",
+                  "Auto Mix (Gemini -> Claude -> ChatGPT -> Custom)",
+                  "Claude Only (Anthropic)",
+                  "Gemini Only (Google)",
+                  "ChatGPT Only (OpenAI)",
+                  "3rd-Party Custom API Only"
+              )
               private val languages = arrayOf("Bengali", "English", "Arabic", "Urdu", "Hindi", "Spanish", "French")
               private val modes = arrayOf("Study Mode (Sentence + Pronunciation)", "Poetic & Literary", "Natural & Fast", "Basic Fast")
               private val modelOptions = arrayOf("Fast & High Limit (500/day per key)", "Deep Book Quality (20/day per key)")
@@ -1886,7 +2523,14 @@ jobs:
                   super.onCreate(savedInstanceState)
                   setContentView(R.layout.activity_main)
 
-                  etApiKey = findViewById(R.id.etApiKey); spinnerLang = findViewById(R.id.spinnerLang)
+                  etApiKey = findViewById(R.id.etApiKey)
+                  etClaudeKey = findViewById(R.id.etClaudeKey)
+                  etOpenAiKey = findViewById(R.id.etOpenAiKey)
+                  etCustomBaseUrl = findViewById(R.id.etCustomBaseUrl)
+                  etCustomModel = findViewById(R.id.etCustomModel)
+                  etCustomApiKey = findViewById(R.id.etCustomApiKey)
+                  spinnerProvider = findViewById(R.id.spinnerProvider)
+                  spinnerLang = findViewById(R.id.spinnerLang)
                   spinnerMode = findViewById(R.id.spinnerMode); spinnerModel = findViewById(R.id.spinnerModel)
                   spinnerVoiceEngine = findViewById(R.id.spinnerVoiceEngine)
                   spinnerVoiceFilter = findViewById(R.id.spinnerVoiceFilter)
@@ -1897,6 +2541,7 @@ jobs:
                   btnSavedWords = findViewById(R.id.btnSavedWords); btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
 
                   tvVersion.text = "v${getCurrentVersionName()}"
+                  spinnerProvider.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, providerOptions)
                   spinnerLang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, languages)
                   spinnerMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modes)
                   spinnerModel.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modelOptions)
@@ -1905,6 +2550,12 @@ jobs:
 
                   val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
                   etApiKey.setText(prefs.getString("api_key", ""))
+                  etClaudeKey.setText(prefs.getString("claude_api_key", ""))
+                  etOpenAiKey.setText(prefs.getString("openai_api_key", ""))
+                  etCustomBaseUrl.setText(prefs.getString("custom_base_url", ""))
+                  etCustomModel.setText(prefs.getString("custom_model", ""))
+                  etCustomApiKey.setText(prefs.getString("custom_api_key", ""))
+                  spinnerProvider.setSelection(prefs.getInt("provider_mode_idx", 0).coerceIn(0, providerOptions.lastIndex))
                   spinnerLang.setSelection(prefs.getInt("lang_idx", 0).coerceIn(0, languages.lastIndex))
                   spinnerMode.setSelection(prefs.getInt("mode_idx", 0).coerceIn(0, modes.lastIndex))
                   spinnerModel.setSelection(prefs.getInt("model_pref_idx", 0).coerceIn(0, modelOptions.lastIndex))
@@ -1916,6 +2567,12 @@ jobs:
                       val keyCount = newKeysText.split("\n", ",", " ").map { it.trim() }.filter { it.isNotEmpty() }.size
                       val safeIdx = if (keyCount > 0) prefs.getInt("active_key_idx", 0).coerceIn(0, keyCount - 1) else 0
                       val editor = prefs.edit().putString("api_key", newKeysText)
+                          .putString("claude_api_key", etClaudeKey.text.toString().trim())
+                          .putString("openai_api_key", etOpenAiKey.text.toString().trim())
+                          .putString("custom_base_url", etCustomBaseUrl.text.toString().trim())
+                          .putString("custom_model", etCustomModel.text.toString().trim())
+                          .putString("custom_api_key", etCustomApiKey.text.toString().trim())
+                          .putInt("provider_mode_idx", spinnerProvider.selectedItemPosition)
                           .putInt("lang_idx", spinnerLang.selectedItemPosition)
                           .putString("target_lang", spinnerLang.selectedItem.toString())
                           .putInt("mode_idx", spinnerMode.selectedItemPosition)
@@ -1934,6 +2591,7 @@ jobs:
                       }
                       override fun onNothingSelected(parent: AdapterView<*>?) {}
                   }
+                  spinnerProvider.onItemSelectedListener = autoSaveSpinnerListener
                   spinnerLang.onItemSelectedListener = autoSaveSpinnerListener
                   spinnerMode.onItemSelectedListener = autoSaveSpinnerListener
                   spinnerModel.onItemSelectedListener = autoSaveSpinnerListener
@@ -1953,8 +2611,12 @@ jobs:
                   findViewById<TextView>(R.id.btnResetApiStats).setOnClickListener { ApiKeyManager.resetTodayStats(this); renderApiDashboard(); Toast.makeText(this, "Counters reset.", Toast.LENGTH_SHORT).show() }
 
                   findViewById<Button>(R.id.btnStart).setOnClickListener {
-                      if (etApiKey.text.toString().trim().isEmpty() && spinnerMode.selectedItemPosition != 3) {
-                          Toast.makeText(this, "Please enter at least one API Key.", Toast.LENGTH_LONG).show(); return@setOnClickListener
+                      val anyKeyEntered = etApiKey.text.toString().trim().isNotEmpty() ||
+                          etClaudeKey.text.toString().trim().isNotEmpty() ||
+                          etOpenAiKey.text.toString().trim().isNotEmpty() ||
+                          etCustomApiKey.text.toString().trim().isNotEmpty()
+                      if (!anyKeyEntered && spinnerMode.selectedItemPosition != 3) {
+                          Toast.makeText(this, "Please enter at least one API Key (Claude, Gemini, ChatGPT, or Custom).", Toast.LENGTH_LONG).show(); return@setOnClickListener
                       }
                       savePrefs(); prefs.edit().putBoolean("lens_enabled", true).apply()
                       if (MutarzimAccessibilityService.instance != null) {
@@ -2088,7 +2750,19 @@ jobs:
                   val dp = resources.displayMetrics.density
                   val statuses = ApiKeyManager.getAllKeyStatuses(this)
                   llApiKeysStatus.removeAllViews()
-                  if (statuses.isEmpty()) { tvApiSummary.text = "Active: No API key saved yet"; tvApiTotals.text = "Paste 1 or more keys above and tap Refresh."; return }
+                  val cCount = ApiKeyManager.getClaudeKeys(this).size
+                  val oCount = ApiKeyManager.getOpenAiKeys(this).size
+                  val xCount = ApiKeyManager.getCustomKeys(this).size
+                  if (statuses.isEmpty()) {
+                      val extSummary = listOfNotNull(
+                          if (cCount > 0) "Claude ($cCount)" else null,
+                          if (oCount > 0) "ChatGPT ($oCount)" else null,
+                          if (xCount > 0) "Custom ($xCount)" else null
+                      ).joinToString(" • ")
+                      tvApiSummary.text = if (extSummary.isNotEmpty()) "Configured: $extSummary • Last: ${ApiKeyManager.getLastUsedModel(this)}" else "Active: No API key saved yet"
+                      tvApiTotals.text = if (extSummary.isNotEmpty()) "Ready! Last used: ${ApiKeyManager.getLastUsedTime(this)}" else "Paste 1 or more keys above and tap Save Settings."
+                      return
+                  }
                   val active = statuses.firstOrNull { it.isActive } ?: statuses.first()
                   val totalFastUsed = statuses.sumOf { it.fastUsed }; val totalFastCap = statuses.size * ApiKeyManager.LIMIT_FAST_PER_DAY
                   val totalQualUsed = statuses.sumOf { it.qualityUsed }; val totalQualCap = statuses.size * ApiKeyManager.LIMIT_QUALITY_PER_DAY
@@ -2183,7 +2857,7 @@ jobs:
                   b.show()
               }
 
-              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "22.0" } catch (_: Exception) { "22.0" }
+              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "23.0" } catch (_: Exception) { "23.0" }
 
               private fun isNewerVersion(remote: String, local: String): Boolean {
                   val r = remote.removePrefix("v").removePrefix("V").split(".").map { it.toIntOrNull() ?: 0 }
@@ -2400,6 +3074,7 @@ jobs:
               private var isTranslateBarVisible = false
 
               private val wordBuffer = StringBuilder()
+              private var lastCommittedWord: String = ""
               private var currentSuggestions: List<String> = emptyList()
               private var suggestionJob: Job? = null
               private var idleToolbarRow: LinearLayout? = null
@@ -2608,7 +3283,7 @@ jobs:
                       text = "◀"; textSize = 12f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#94A3B8"))
                       background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 8 * dp }
                       layoutParams = LinearLayout.LayoutParams((30 * dp).toInt(), barHeight).apply { marginEnd = (5 * dp).toInt() }
-                      setOnClickListener { commitCurrentWord(false) }
+                      setOnClickListener { if (wordBuffer.isNotEmpty()) commitCurrentWord(false) else { currentSuggestions = emptyList(); updateFixedTopStripMode() } }
                   })
                   val scrollStrip = HorizontalScrollView(this).apply {
                       isHorizontalScrollBarEnabled = false
@@ -2674,7 +3349,7 @@ jobs:
                   val ic = currentInputConnection ?: return
                   val fullText = ((ic.getTextBeforeCursor(3000, 0)?.toString() ?: "") + (ic.getTextAfterCursor(500, 0)?.toString() ?: "")).trim()
                   if (fullText.isEmpty()) { Toast.makeText(this, "Type a message first to translate.", Toast.LENGTH_SHORT).show(); return }
-                  if (ApiKeyManager.getKeys(this).isEmpty()) { Toast.makeText(this, "Please set your API Key in Mutarzim app.", Toast.LENGTH_LONG).show(); return }
+                  if (!ApiKeyManager.hasAnyConfiguredKey(this)) { Toast.makeText(this, "Please set your API Key in Mutarzim app.", Toast.LENGTH_LONG).show(); return }
 
                   isLiveTranslating = true; btnTranslateToggle?.alpha = 0.45f
                   Toast.makeText(this, "Translating to $shortLabel...", Toast.LENGTH_SHORT).show()
@@ -2778,10 +3453,33 @@ jobs:
               }
 
               private fun updateFixedTopStripMode() {
-                  val showSug = wordBuffer.isNotEmpty() && currentSuggestions.isNotEmpty()
+                  val showSug = currentSuggestions.isNotEmpty() && !isLangPickerVisible
                   suggestionBarRow?.visibility = if (showSug) View.VISIBLE else View.GONE
                   langPickerRow?.visibility = if (!showSug && isLangPickerVisible) View.VISIBLE else View.GONE
                   idleToolbarRow?.visibility = if (!showSug && !isLangPickerVisible) View.VISIBLE else View.GONE
+              }
+
+              private fun showNextWordPredictions() {
+                  if (wordBuffer.isNotEmpty() || (selectedLangIdx != LANG_BL && selectedLangIdx != LANG_EN)) return
+                  val preds = TypingMemoryManager.predictNextWords(this, lastCommittedWord, selectedLangIdx == LANG_BL, 5)
+                  if (preds.isEmpty()) {
+                      currentSuggestions = emptyList()
+                      suggestionChipRow?.removeAllViews()
+                      updateFixedTopStripMode()
+                      return
+                  }
+                  val scroll = suggestionScrollView ?: return; val row = suggestionChipRow ?: return; val dp = resources.displayMetrics.density
+                  currentSuggestions = preds; row.removeAllViews()
+                  for (cand in preds) {
+                      row.addView(TextView(this).apply {
+                          text = cand; textSize = 14f; setTextColor(Color.parseColor("#E2E8F0")); gravity = Gravity.CENTER
+                          setPadding((11 * dp).toInt(), (5 * dp).toInt(), (11 * dp).toInt(), (5 * dp).toInt())
+                          background = GradientDrawable().apply { setColor(Color.parseColor("#1E293B")); cornerRadius = 10 * dp; setStroke((1 * dp).toInt(), Color.parseColor("#334155")) }
+                          layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * dp).toInt() }
+                          setOnClickListener { commitSpecificWord(cand, true) }
+                      })
+                  }
+                  updateFixedTopStripMode(); scroll.scrollTo(0, 0)
               }
 
               private fun updateSuggestionStrip() {
@@ -2789,17 +3487,20 @@ jobs:
                   suggestionJob?.cancel()
                   if (wordBuffer.isEmpty()) { currentSuggestions = emptyList(); row.removeAllViews(); updateFixedTopStripMode(); return }
                   val raw = wordBuffer.toString(); val langSnap = selectedLangIdx
-                  val personal = PersonalDictionaryManager.findPrefixMatches(this, raw, 3)
+                  val personal = (PersonalDictionaryManager.findPrefixMatches(this, raw, 3) + TypingMemoryManager.getLearnedMatches(this, raw, 3)).distinct()
+                  val cacheKey = "${langSnap}|${raw.lowercase()}"
+                  val cachedGoogle = TypingMemoryManager.getCachedGoogle(cacheKey) ?: emptyList()
                   val instant = when (langSnap) {
-                      LANG_BL -> BanglishConverter.getBanglaSuggestions(raw, personal, emptyList(), 6)
-                      LANG_EN -> BanglishConverter.getEnglishSuggestions(raw, personal, emptyList(), 5)
+                      LANG_BL -> BanglishConverter.getBanglaSuggestions(raw, personal, cachedGoogle, 6)
+                      LANG_EN -> BanglishConverter.getEnglishSuggestions(raw, personal, cachedGoogle, 5)
                       else -> emptyList()
                   }
                   renderSuggestionChips(instant, langSnap, raw)
-                  if ((langSnap == LANG_BL || langSnap == LANG_EN) && raw.length >= 2) {
+                  if (cachedGoogle.isEmpty() && (langSnap == LANG_BL || langSnap == LANG_EN) && raw.length >= 2) {
                       suggestionJob = imeScope.launch {
-                          delay(95L)
+                          delay(45L)
                           val google = withContext(Dispatchers.IO) { GoogleInputHelper.fetchSuggestions(raw, langSnap == LANG_BL, 5) }
+                          if (google.isNotEmpty()) TypingMemoryManager.putCachedGoogle(cacheKey, google)
                           if (wordBuffer.toString() == raw && selectedLangIdx == langSnap && google.isNotEmpty()) {
                               val merged = if (langSnap == LANG_BL) BanglishConverter.getBanglaSuggestions(raw, personal, google, 6) else BanglishConverter.getEnglishSuggestions(raw, personal, google, 5)
                               renderSuggestionChips(merged, langSnap, raw)
@@ -2828,8 +3529,12 @@ jobs:
               }
 
               private fun commitSpecificWord(chosen: String, addSpace: Boolean) {
-                  suggestionJob?.cancel(); wordBuffer.clear(); currentSuggestions = emptyList(); updateFixedTopStripMode()
+                  val rawSnap = wordBuffer.toString()
+                  suggestionJob?.cancel(); wordBuffer.clear(); currentSuggestions = emptyList()
                   currentInputConnection?.commitText(if (addSpace) "$chosen " else chosen, 1)
+                  TypingMemoryManager.recordTypedWord(this, rawSnap, chosen, lastCommittedWord)
+                  lastCommittedWord = chosen
+                  if (addSpace) showNextWordPredictions() else updateFixedTopStripMode()
               }
 
               private fun commitCurrentWord(addSpace: Boolean) {
@@ -3179,7 +3884,7 @@ jobs:
                   val ic = currentInputConnection ?: return
                   val fullText = ((ic.getTextBeforeCursor(3000, 0)?.toString() ?: "") + (ic.getTextAfterCursor(500, 0)?.toString() ?: "")).trim()
                   if (fullText.isEmpty()) { Toast.makeText(this, "Write or speak text first to polish.", Toast.LENGTH_SHORT).show(); return }
-                  if (ApiKeyManager.getKeys(this).isEmpty()) { Toast.makeText(this, "Please set your API Key in Mutarzim app.", Toast.LENGTH_LONG).show(); return }
+                  if (!ApiKeyManager.hasAnyConfiguredKey(this)) { Toast.makeText(this, "Please set your API Key in Mutarzim app.", Toast.LENGTH_LONG).show(); return }
                   isPolishing = true; btnPolish?.alpha = 0.45f
                   val targetLang = voiceLanguages[selectedLangIdx]
                   imeScope.launch {
@@ -3200,7 +3905,7 @@ jobs:
                   commitCurrentWord(false)
                   if (!isRecording) {
                       if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { Toast.makeText(this, "Grant Mic permission in Mutarzim app.", Toast.LENGTH_LONG).show(); return }
-                      if (ApiKeyManager.getKeys(this).isEmpty()) { Toast.makeText(this, "Please set your API Key in Mutarzim app.", Toast.LENGTH_LONG).show(); return }
+                      if (!ApiKeyManager.hasAnyConfiguredKey(this)) { Toast.makeText(this, "Please set your API Key in Mutarzim app.", Toast.LENGTH_LONG).show(); return }
                       startAudioRecording(dp)
                   } else stopAndTranscribe(dp)
               }
@@ -3342,9 +4047,9 @@ jobs:
                   .build()
               private val fastHttpClient = OkHttpClient.Builder()
                   .connectionPool(sharedPool)
-                  .connectTimeout(2, TimeUnit.SECONDS)
-                  .readTimeout(4, TimeUnit.SECONDS)
-                  .callTimeout(5, TimeUnit.SECONDS)
+                  .connectTimeout(1500, TimeUnit.MILLISECONDS)
+                  .readTimeout(3500, TimeUnit.MILLISECONDS)
+                  .callTimeout(4500, TimeUnit.MILLISECONDS)
                   .build()
 
               override fun onServiceConnected() {
@@ -3629,7 +4334,7 @@ jobs:
 
                   fun performLookup() {
                       val query = etWord.text.toString().trim(); if (query.isEmpty()) return
-                      loadPrefs(); if (ApiKeyManager.getKeys(this).isEmpty()) { tvResult.text = "Please enter your API Key in Mutarzim app."; return }
+                      loadPrefs(); if (!ApiKeyManager.hasAnyConfiguredKey(this)) { tvResult.text = "Please enter your API Key in Mutarzim app."; return }
                       tvResult.setTextColor(Color.parseColor("#38BDF8")); tvResult.text = "Searching 4 languages for \"$query\"..."
                       val isEn = dictIsEnglishMode
                       serviceScope.launch {
@@ -3741,8 +4446,8 @@ jobs:
                               if (fast != null && quickChatSessionId == session) {
                                   chatCache[cacheKey] = fast
                                   showQuickChatOverlay(fast, node.bounds, false)
-                                  val hasRomanIfNeeded = !isUrduOrArabic || fast.contains("•")
-                                  if (hasRomanIfNeeded || ApiKeyManager.getKeys(this@MutarzimAccessibilityService).isEmpty() || modeIdx == 3) return@launch
+                                  // 0-sec Instant Chat default: stop immediately once instant translation is displayed!
+                                  return@launch
                               }
                               val ai = withContext(Dispatchers.IO) { translateChatWithGeminiFast(node.text, isUrduOrArabic) }
                               val finalRes = ai ?: fast ?: "Network slow. Tap & try again."
@@ -3764,7 +4469,7 @@ jobs:
               }
 
               private fun translateChatWithGeminiFast(text: String, isUrduOrArabic: Boolean): String? {
-                  if (ApiKeyManager.getKeys(this).isEmpty()) return null
+                  if (!ApiKeyManager.hasAnyConfiguredKey(this)) return null
                   val prompt = if (isUrduOrArabic) {
                       """
                       Translate this chat message into natural $targetLang.
@@ -3945,7 +4650,7 @@ jobs:
                                   val r = (region.right + pad).coerceIn(l + 1, fullBitmap.width); val b = (region.bottom + pad).coerceIn(t + 1, fullBitmap.height)
                                   val c = Bitmap.createBitmap(fullBitmap, l, t, r - l, b - t); fullBitmap.recycle(); c
                               } else fullBitmap
-                              val maxDim = if (quickOverlayRect != null) 640 else 960
+                              val maxDim = if (quickOverlayRect != null) 560 else 1024
                               val finalBitmap = if (cropped.width > maxDim || cropped.height > maxDim) {
                                   val s = maxDim.toFloat() / max(cropped.width, cropped.height)
                                   val sb = Bitmap.createScaledBitmap(cropped, (cropped.width * s).toInt().coerceAtLeast(1), (cropped.height * s).toInt().coerceAtLeast(1), true)
@@ -4008,16 +4713,17 @@ jobs:
               }
 
               private fun callGeminiImageMultiKey(bitmap: Bitmap, isQuickChat: Boolean): String {
-                  val stream = ByteArrayOutputStream(); bitmap.compress(Bitmap.CompressFormat.JPEG, if (isQuickChat) 55 else 72, stream)
+                  val stream = ByteArrayOutputStream(); bitmap.compress(Bitmap.CompressFormat.JPEG, if (isQuickChat) 52 else 78, stream)
                   val b64 = Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
                   val res = ApiKeyManager.callGemini(
                       this, if (isQuickChat) fastHttpClient else httpClient,
                       buildSystemInstruction(),
                       "Read every word in this image and translate into $targetLang following the exact 3-line format (Original, then • Roman pronunciation, then ➜ $targetLang translation).",
                       "image/jpeg", b64,
+                      preferQuality = !isQuickChat,
                       forceFastModel = isQuickChat,
                       temperature = if (modeIdx == 1) 0.35 else 0.15,
-                      maxOutputTokens = if (isQuickChat) 320 else 3072,
+                      maxOutputTokens = if (isQuickChat) 320 else 4096,
                       maxTotalAttempts = if (isQuickChat) 2 else 4
                   )
                   return res.text?.let { normalizeTranslationOutput(it) } ?: "Error: ${res.error}"
@@ -4363,9 +5069,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v22.0"
+          TAG="v23.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
-            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Fixed Gboard-style suggestion bar (zero jumping) + zero vibration, Noto Nastaliq Urdu font, and direct rate-limit-free in-app updater."
+            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Multi-AI provider engine (Claude, Gemini, ChatGPT, 3rd-Party Custom API), 0-sec instant chat translation + deep drag translation, and Gboard-grade Bangla typing memory with next-word prediction."
           fi
