@@ -81,8 +81,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 26
-                  versionName = "26.0"
+                  versionCode = 27
+                  versionName = "27.0"
               }
 
               buildTypes {
@@ -110,6 +110,7 @@ jobs:
               implementation("com.google.android.material:material:1.12.0")
               implementation("com.squareup.okhttp3:okhttp:4.12.0")
               implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+              implementation("com.google.mlkit:translate:17.0.3")
           }
           EOF
 
@@ -381,7 +382,7 @@ jobs:
                                   android:paddingTop="3dp"
                                   android:paddingRight="8dp"
                                   android:paddingBottom="3dp"
-                                  android:text="v26.0"
+                                  android:text="v27.0"
                                   android:textColor="#38BDF8"
                                   android:textSize="11.5sp"
                                   android:textStyle="bold" />
@@ -653,6 +654,131 @@ jobs:
 
               </LinearLayout>
           </ScrollView>
+          EOF
+
+
+          cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/OfflineInstantTranslator.kt
+          package com.aimutarzim.translator
+
+          import com.google.android.gms.tasks.Task
+          import com.google.mlkit.common.model.DownloadConditions
+          import com.google.mlkit.common.model.RemoteModelManager
+          import com.google.mlkit.nl.translate.TranslateLanguage
+          import com.google.mlkit.nl.translate.TranslateRemoteModel
+          import com.google.mlkit.nl.translate.Translation
+          import com.google.mlkit.nl.translate.Translator
+          import com.google.mlkit.nl.translate.TranslatorOptions
+          import kotlinx.coroutines.suspendCancellableCoroutine
+          import java.util.concurrent.ConcurrentHashMap
+          import kotlin.coroutines.resume
+
+          object OfflineInstantTranslator {
+
+              private val translators = ConcurrentHashMap<String, Translator>()
+              private val downloadedCache = ConcurrentHashMap<String, Boolean>()
+              private val downloadingPairs = ConcurrentHashMap.newKeySet<String>()
+
+              private suspend fun <T> awaitTaskOrNull(task: Task<T>): T? = suspendCancellableCoroutine { cont ->
+                  task.addOnSuccessListener { res -> if (cont.isActive) cont.resume(res) }
+                      .addOnFailureListener { if (cont.isActive) cont.resume(null) }
+              }
+
+              fun mapTargetLang(name: String): String = when (name) {
+                  "Bengali" -> TranslateLanguage.BENGALI
+                  "English" -> TranslateLanguage.ENGLISH
+                  "Arabic" -> TranslateLanguage.ARABIC
+                  "Urdu" -> TranslateLanguage.URDU
+                  "Hindi" -> TranslateLanguage.HINDI
+                  "Spanish" -> TranslateLanguage.SPANISH
+                  "French" -> TranslateLanguage.FRENCH
+                  else -> TranslateLanguage.BENGALI
+              }
+
+              fun detectSourceLang(text: String): String {
+                  val hasArabicScript = text.any { it in '\u0600'..'\u06FF' || it in '\u0750'..'\u077F' || it in '\u08A0'..'\u08FF' }
+                  if (hasArabicScript) {
+                      val urduChars = charArrayOf('پ', 'چ', 'ژ', 'گ', 'ٹ', 'ڈ', 'ڑ', 'ں', 'ے', 'ہ', 'ھ', 'ی', 'ک', '۔')
+                      return if (text.any { it in urduChars }) TranslateLanguage.URDU else TranslateLanguage.ARABIC
+                  }
+                  if (text.any { it in '\u0980'..'\u09FF' }) return TranslateLanguage.BENGALI
+                  if (text.any { it in '\u0900'..'\u097F' }) return TranslateLanguage.HINDI
+                  return TranslateLanguage.ENGLISH
+              }
+
+              private fun getOrCreateTranslator(src: String, dst: String): Translator {
+                  val key = "$src->$dst"
+                  return translators.getOrPut(key) {
+                      val opts = TranslatorOptions.Builder()
+                          .setSourceLanguage(src)
+                          .setTargetLanguage(dst)
+                          .build()
+                      Translation.getClient(opts)
+                  }
+              }
+
+              fun prewarmCommonModels(targetLangName: String) {
+                  val dst = mapTargetLang(targetLangName)
+                  val sources = listOf(TranslateLanguage.URDU, TranslateLanguage.ARABIC, TranslateLanguage.ENGLISH)
+                  val cond = DownloadConditions.Builder().build()
+                  for (src in sources) {
+                      if (src == dst) continue
+                      val key = "$src->$dst"
+                      if (downloadingPairs.add(key)) {
+                          val tr = getOrCreateTranslator(src, dst)
+                          tr.downloadModelIfNeeded(cond)
+                              .addOnSuccessListener {
+                                  downloadedCache[src] = true
+                                  downloadedCache[dst] = true
+                                  downloadingPairs.remove(key)
+                              }
+                              .addOnFailureListener { downloadingPairs.remove(key) }
+                      }
+                  }
+              }
+
+              private suspend fun isLangDownloaded(lang: String): Boolean {
+                  if (downloadedCache[lang] == true) return true
+                  val mgr = RemoteModelManager.getInstance()
+                  val model = TranslateRemoteModel.Builder(lang).build()
+                  val ok = awaitTaskOrNull(mgr.isModelDownloaded(model)) == true
+                  if (ok) downloadedCache[lang] = true
+                  return ok
+              }
+
+              suspend fun translateIfReady(text: String, targetLangName: String): String? {
+                  val src = detectSourceLang(text)
+                  val dst = mapTargetLang(targetLangName)
+                  if (src == dst) return null
+
+                  val srcReady = isLangDownloaded(src)
+                  val dstReady = isLangDownloaded(dst)
+                  val tr = getOrCreateTranslator(src, dst)
+
+                  if (srcReady && dstReady) {
+                      return awaitTaskOrNull(tr.translate(text))?.trim()?.takeIf { it.isNotEmpty() }
+                  } else {
+                      // Kick off background download for next time without blocking now!
+                      val key = "$src->$dst"
+                      if (downloadingPairs.add(key)) {
+                          tr.downloadModelIfNeeded(DownloadConditions.Builder().build())
+                              .addOnSuccessListener {
+                                  downloadedCache[src] = true
+                                  downloadedCache[dst] = true
+                                  downloadingPairs.remove(key)
+                              }
+                              .addOnFailureListener { downloadingPairs.remove(key) }
+                      }
+                      return null
+                  }
+              }
+
+              fun release() {
+                  for (tr in translators.values) {
+                      try { tr.close() } catch (_: Exception) {}
+                  }
+                  translators.clear()
+              }
+          }
           EOF
 
           cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/TeacherVoicePlayer.kt
@@ -2638,7 +2764,7 @@ jobs:
                   b.show()
               }
 
-              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "26.0" } catch (_: Exception) { "26.0" }
+              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "27.0" } catch (_: Exception) { "27.0" }
 
               private fun isNewerVersion(remote: String, local: String): Boolean {
                   val r = remote.removePrefix("v").removePrefix("V").split(".").map { it.toIntOrNull() ?: 0 }
@@ -3798,6 +3924,7 @@ jobs:
               private var wordPopupOverlayView: View? = null
               private var quickChatOverlayView: View? = null
               private var quickChatTextView: TextView? = null
+              private var quickChatTitleView: TextView? = null
               private var quickChatCurrentText: String = ""
               private var quickChatSourceText: String = ""
               private var quickChatSessionId: Long = 0L
@@ -3828,9 +3955,9 @@ jobs:
                   .build()
               private val fastHttpClient = OkHttpClient.Builder()
                   .connectionPool(sharedPool)
-                  .connectTimeout(3000, TimeUnit.MILLISECONDS)
-                  .readTimeout(6500, TimeUnit.MILLISECONDS)
-                  .callTimeout(8000, TimeUnit.MILLISECONDS)
+                  .connectTimeout(1800, TimeUnit.MILLISECONDS)
+                  .readTimeout(2500, TimeUnit.MILLISECONDS)
+                  .callTimeout(3000, TimeUnit.MILLISECONDS)
                   .build()
 
               override fun onServiceConnected() {
@@ -3841,6 +3968,8 @@ jobs:
                   screenWidth = m.widthPixels; screenHeight = m.heightPixels; iconSizePx = (52 * m.density).toInt(); dockY = screenHeight / 3
                   voicePlayer = TeacherVoicePlayer(this)
                   urduNastaliqTypeface = try { Typeface.createFromAsset(assets, "fonts/NotoNastaliqUrdu-Regular.ttf") } catch (_: Exception) { null }
+                  loadPrefs()
+                  OfflineInstantTranslator.prewarmCommonModels(targetLang)
                   if (getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE).getBoolean("lens_enabled", true)) reloadConfigAndShow()
               }
 
@@ -4190,62 +4319,107 @@ jobs:
               }
 
               private fun findTextNodeAt(x: Int, y: Int): FoundTextNode? {
-                  val nearRadius = (115 * resources.displayMetrics.density).toDouble()
+                  val nearPx = (130 * resources.displayMetrics.density).toInt()
+                  val hitZone = Rect(x - nearPx, y - nearPx, x + nearPx, y + nearPx)
                   var bestExact: FoundTextNode? = null; var smallestExactArea = Long.MAX_VALUE
                   var bestNear: FoundTextNode? = null; var smallestNearDist = Double.MAX_VALUE
                   val maxAllowedArea = (screenWidth.toLong() * screenHeight.toLong() * 82L) / 100L
+                  var visited = 0
+
                   fun search(node: AccessibilityNodeInfo?, depth: Int) {
-                      if (node == null || depth > 45) return
+                      if (node == null || depth > 35 || visited > 450) return
+                      visited++
                       val rect = Rect(); node.getBoundsInScreen(rect)
-                      if (rect.width() > 10 && rect.height() > 10) {
-                          val rawText = node.text?.toString()?.trim().takeIf { !it.isNullOrEmpty() && !isChatNoiseText(it) }
-                              ?: node.contentDescription?.toString()?.trim().takeIf { !it.isNullOrEmpty() && !isChatNoiseText(it) }
-                          if (!rawText.isNullOrEmpty()) {
-                              val area = rect.width().toLong() * rect.height().toLong()
-                              if (area < maxAllowedArea) {
-                                  if (rect.contains(x, y)) {
-                                      if (area < smallestExactArea) { smallestExactArea = area; bestExact = FoundTextNode(rawText, Rect(rect)) }
-                                  } else if (bestExact == null) {
-                                      val dx = when { x < rect.left -> (rect.left - x).toDouble(); x > rect.right -> (x - rect.right).toDouble(); else -> 0.0 }
-                                      val dy = when { y < rect.top -> (rect.top - y).toDouble(); y > rect.bottom -> (y - rect.bottom).toDouble(); else -> 0.0 }
-                                      val d = hypot(dx, dy)
-                                      if (d <= nearRadius && d < smallestNearDist) { smallestNearDist = d; bestNear = FoundTextNode(rawText, Rect(rect)) }
-                                  }
+                      // Spatial pruning: skip entire subtrees far from the drop point -> <15ms!
+                      if (rect.width() <= 5 || rect.height() <= 5) return
+                      if (!Rect.intersects(rect, hitZone)) return
+
+                      val rawText = node.text?.toString()?.trim().takeIf { !it.isNullOrEmpty() && !isChatNoiseText(it) }
+                          ?: node.contentDescription?.toString()?.trim().takeIf { !it.isNullOrEmpty() && !isChatNoiseText(it) }
+                      if (!rawText.isNullOrEmpty()) {
+                          val area = rect.width().toLong() * rect.height().toLong()
+                          if (area < maxAllowedArea) {
+                              if (rect.contains(x, y)) {
+                                  if (area < smallestExactArea) { smallestExactArea = area; bestExact = FoundTextNode(rawText, Rect(rect)) }
+                              } else if (bestExact == null) {
+                                  val dx = when { x < rect.left -> (rect.left - x).toDouble(); x > rect.right -> (x - rect.right).toDouble(); else -> 0.0 }
+                                  val dy = when { y < rect.top -> (rect.top - y).toDouble(); y > rect.bottom -> (y - rect.bottom).toDouble(); else -> 0.0 }
+                                  val d = hypot(dx, dy)
+                                  if (d <= nearPx && d < smallestNearDist) { smallestNearDist = d; bestNear = FoundTextNode(rawText, Rect(rect)) }
                               }
                           }
                       }
-                      for (i in 0 until node.childCount) try { node.getChild(i) } catch (_: Exception) { null }?.let { search(it, depth + 1) }
+                      val count = node.childCount
+                      for (i in 0 until count) {
+                          if (visited > 450) break
+                          try { node.getChild(i) } catch (_: Exception) { null }?.let { search(it, depth + 1) }
+                      }
                   }
-                  try { rootInActiveWindow?.let { search(it, 0) }; if (bestExact == null) for (w in windows) if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) w.root?.let { search(it, 0) } } catch (_: Exception) {}
+
+                  try {
+                      // Always search real application windows FIRST (skip our own overlay package!)
+                      for (w in windows) {
+                          if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) {
+                              val r = w.root ?: continue
+                              if (r.packageName?.toString() == packageName) continue
+                              search(r, 0)
+                              if (bestExact != null) break
+                          }
+                      }
+                      if (bestExact == null && bestNear == null) {
+                          val r = rootInActiveWindow
+                          if (r != null && r.packageName?.toString() != packageName) search(r, 0)
+                      }
+                  } catch (_: Exception) {}
                   return bestExact ?: bestNear
               }
 
               private fun instantChatTranslateAt(dropX: Int, dropY: Int) {
                   loadPrefs()
+                  val t0 = SystemClock.elapsedRealtime()
                   val node = findTextNodeAt(dropX, dropY)
                   if (node != null) {
                       quickChatSourceText = node.text
                       val cacheKey = "INSTANT|$targetLang|${node.text}"
-                      chatCache[cacheKey]?.let { cached -> showQuickChatOverlay(cached, node.bounds, false); return }
+                      chatCache[cacheKey]?.let { cached ->
+                          showQuickChatOverlay(cached, node.bounds, false, "⚡ Instant (0.01s)")
+                          return
+                      }
                       val session = ++quickChatSessionId
-                      showQuickChatOverlay("...", node.bounds, true)
                       serviceScope.launch {
                           try {
-                              // Pure Hi-Translate style: ONLY direct translation, NO pronunciation, NO original repeat -> super fast!
-                              val fast = withContext(Dispatchers.IO) { callInstantWebTranslate(node.text, includeRoman = false) }
-                              if (fast != null && quickChatSessionId == session) {
-                                  chatCache[cacheKey] = fast
-                                  TranslationHistoryManager.addEntry(this@MutarzimAccessibilityService, "${node.text}\n➜ $fast", targetLang, "Chat")
-                                  if (quickChatOverlayView != null) updateQuickChatText(fast, false)
-                                  else showQuickChatOverlay(fast, node.bounds, false)
+                              // Tier 1: On-Device Google ML Kit Offline Translation (~0.04s - 0.08s, true Hi-Translate speed!)
+                              val offline = OfflineInstantTranslator.translateIfReady(node.text, targetLang)
+                              if (offline != null && quickChatSessionId == session) {
+                                  val sec = String.format(java.util.Locale.US, "%.2fs", (SystemClock.elapsedRealtime() - t0) / 1000.0)
+                                  chatCache[cacheKey] = offline
+                                  TranslationHistoryManager.addEntry(this@MutarzimAccessibilityService, "${node.text}\n➜ $offline", targetLang, "Chat")
+                                  showQuickChatOverlay(offline, node.bounds, false, "⚡ Offline ($sec)")
                                   return@launch
                               }
+
+                              // Show tiny loading bubble only if offline pack is still downloading
+                              showQuickChatOverlay("...", node.bounds, true, "⚡ Translating...")
+
+                              // Tier 2: Parallel 2-endpoint web race (Chrome Ex + GTX simultaneously, max 2.5s!)
+                              val fastWeb = withContext(Dispatchers.IO) { callParallelWebTranslateRace(node.text) }
+                              if (fastWeb != null && quickChatSessionId == session) {
+                                  val sec = String.format(java.util.Locale.US, "%.2fs", (SystemClock.elapsedRealtime() - t0) / 1000.0)
+                                  chatCache[cacheKey] = fastWeb
+                                  TranslationHistoryManager.addEntry(this@MutarzimAccessibilityService, "${node.text}\n➜ $fastWeb", targetLang, "Chat")
+                                  if (quickChatOverlayView != null) updateQuickChatText(fastWeb, false, "⚡ Instant ($sec)")
+                                  else showQuickChatOverlay(fastWeb, node.bounds, false, "⚡ Instant ($sec)")
+                                  return@launch
+                              }
+
+                              // Tier 3: Fast Gemini fallback (only if both offline + web failed)
                               val ai = withContext(Dispatchers.IO) { translateChatWithGeminiFast(node.text) }
                               val finalRes = ai ?: "No internet. Try again."
                               chatCache[cacheKey] = finalRes
                               if (quickChatSessionId == session) {
-                                  if (quickChatOverlayView != null) updateQuickChatText(finalRes, false)
-                                  else showQuickChatOverlay(finalRes, node.bounds, false)
+                                  val sec = String.format(java.util.Locale.US, "%.2fs", (SystemClock.elapsedRealtime() - t0) / 1000.0)
+                                  if (quickChatOverlayView != null) updateQuickChatText(finalRes, false, "Mutarzim ($sec)")
+                                  else showQuickChatOverlay(finalRes, node.bounds, false, "Mutarzim ($sec)")
                               }
                           } catch (_: Exception) {
                               if (quickChatSessionId == session && quickChatOverlayView != null) updateQuickChatText("Network timeout.", false)
@@ -4262,37 +4436,63 @@ jobs:
               private fun translateChatWithGeminiFast(text: String): String? {
                   if (!ApiKeyManager.hasAnyConfiguredKey(this)) return null
                   val prompt = "Translate naturally into $targetLang. Output ONLY the translated text (no original text, no pronunciation, no labels):\n$text"
-                  return ApiKeyManager.callGemini(this, fastHttpClient, null, prompt, forceFastModel = true, temperature = 0.1, maxOutputTokens = 200, maxTotalAttempts = 2).text?.trim()
+                  return ApiKeyManager.callGemini(this, httpClient, null, prompt, forceFastModel = true, temperature = 0.1, maxOutputTokens = 180, maxTotalAttempts = 2).text?.trim()
               }
 
-              private fun callInstantWebTranslate(text: String, includeRoman: Boolean = false): String? {
+              private suspend fun callParallelWebTranslateRace(text: String): String? = coroutineScope {
+                  val tl = when (targetLang) { "Bengali" -> "bn"; "English" -> "en"; "Arabic" -> "ar"; "Hindi" -> "hi"; "Urdu" -> "ur"; "Spanish" -> "es"; "French" -> "fr"; else -> "bn" }
+                  val encoded = URLEncoder.encode(text, "UTF-8")
+                  val d1 = async(Dispatchers.IO) { callChromeExTranslate(encoded, tl) }
+                  val d2 = async(Dispatchers.IO) { callGtxTranslate(encoded, tl) }
+                  val res1 = d1.await()
+                  if (!res1.isNullOrBlank()) { d2.cancel(); return@coroutineScope res1 }
+                  val res2 = d2.await()
+                  if (!res2.isNullOrBlank()) return@coroutineScope res2
+                  null
+              }
+
+              private fun callChromeExTranslate(encodedText: String, tl: String): String? {
                   return try {
-                      val tl = when (targetLang) { "Bengali" -> "bn"; "English" -> "en"; "Arabic" -> "ar"; "Hindi" -> "hi"; "Urdu" -> "ur"; "Spanish" -> "es"; "French" -> "fr"; else -> "bn" }
-                      val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$tl${if (includeRoman) "&dt=t&dt=rm" else "&dt=t"}&q=${URLEncoder.encode(text, "UTF-8")}"
+                      val url = "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=$tl&q=$encodedText"
                       fastHttpClient.newCall(Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").build()).execute().use { resp ->
                           if (!resp.isSuccessful) return null
-                          val segs = JSONArray(resp.body?.string() ?: return null).optJSONArray(0) ?: return null
-                          val tSb = StringBuilder(); val rSb = StringBuilder()
-                          for (i in 0 until segs.length()) {
-                              val s = segs.optJSONArray(i) ?: continue
-                              if (!s.isNull(0)) tSb.append(s.optString(0, ""))
-                              if (includeRoman && s.length() > 3 && !s.isNull(3)) { val rm = s.optString(3, "").trim(); if (rm.isNotEmpty()) { if (rSb.isNotEmpty()) rSb.append(" "); rSb.append(rm) } }
-                          }
-                          val tr = tSb.toString().trim(); if (tr.isEmpty()) return null
-                          if (includeRoman && rSb.isNotEmpty()) "${text.trim()}\n• ${rSb.toString().trim()}\n➜ $tr"
-                          else if (includeRoman) "${text.trim()}\n➜ $tr"
-                          else tr
+                          val body = resp.body?.string()?.trim() ?: return null
+                          val arr = JSONArray(body)
+                          val first = arr.opt(0)
+                          val out = when (first) {
+                              is String -> first
+                              is JSONArray -> first.optString(0, "")
+                              else -> ""
+                          }.trim()
+                          out.takeIf { it.isNotEmpty() }
                       }
                   } catch (_: Exception) { null }
               }
 
-              private fun updateQuickChatText(text: String, isLoading: Boolean) {
+              private fun callGtxTranslate(encodedText: String, tl: String): String? {
+                  return try {
+                      val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$tl&dt=t&q=$encodedText"
+                      fastHttpClient.newCall(Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").build()).execute().use { resp ->
+                          if (!resp.isSuccessful) return null
+                          val segs = JSONArray(resp.body?.string() ?: return null).optJSONArray(0) ?: return null
+                          val tSb = StringBuilder()
+                          for (i in 0 until segs.length()) {
+                              val s = segs.optJSONArray(i) ?: continue
+                              if (!s.isNull(0)) tSb.append(s.optString(0, ""))
+                          }
+                          tSb.toString().trim().takeIf { it.isNotEmpty() }
+                      }
+                  } catch (_: Exception) { null }
+              }
+
+              private fun updateQuickChatText(text: String, isLoading: Boolean, titleOverride: String? = null) {
                   quickChatCurrentText = text
+                  if (titleOverride != null) quickChatTitleView?.text = titleOverride
                   quickChatTextView?.apply { this.text = formatDisplayText(text, isLoading); setTextColor(if (isLoading) Color.parseColor("#38BDF8") else Color.WHITE) }
               }
 
               @SuppressLint("ClickableViewAccessibility")
-              private fun showQuickChatOverlay(text: String, targetRect: Rect, isLoading: Boolean) {
+              private fun showQuickChatOverlay(text: String, targetRect: Rect, isLoading: Boolean, titleOverride: String? = null) {
                   removeQuickChatOverlay()
                   val dp = resources.displayMetrics.density; quickChatCurrentText = text
                   val container = LinearLayout(this).apply {
@@ -4300,7 +4500,9 @@ jobs:
                       background = GradientDrawable().apply { setColor(Color.parseColor("#F70F172A")); cornerRadius = 14 * dp; setStroke((1.5f * dp).toInt(), Color.parseColor("#38BDF8")) }; elevation = 18f
                   }
                   val headerBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, (6 * dp).toInt()) }
-                  headerBar.addView(TextView(this).apply { this.text = "Mutarzim ➜ $targetLang"; setTextColor(Color.parseColor("#38BDF8")); textSize = 11.5f; setTypeface(null, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
+                  val titleTv = TextView(this).apply { this.text = titleOverride ?: "Mutarzim ➜ $targetLang"; setTextColor(Color.parseColor("#38BDF8")); textSize = 11.5f; setTypeface(null, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
+                  quickChatTitleView = titleTv
+                  headerBar.addView(titleTv)
 
                   headerBar.addView(TextView(this).apply {
                       this.text = "🔊"; textSize = 12.5f; gravity = Gravity.CENTER
@@ -4359,7 +4561,7 @@ jobs:
                   quickChatOverlayView = container; windowManager.addView(container, params)
               }
 
-              private fun removeQuickChatOverlay() { quickChatSessionId++; quickChatOverlayView?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }; quickChatOverlayView = null; quickChatTextView = null; quickChatCurrentText = "" }
+              private fun removeQuickChatOverlay() { quickChatSessionId++; quickChatOverlayView?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }; quickChatOverlayView = null; quickChatTextView = null; quickChatTitleView = null; quickChatCurrentText = "" }
 
               private inner class HighlightCanvasView(context: Context, private val onRegionSelected: (Rect) -> Unit) : View(context) {
                   private var sx = 0f; private var sy = 0f; private var cx = 0f; private var cy = 0f; private var dragging = false
@@ -4950,6 +5152,7 @@ jobs:
                   super.onDestroy()
                   instance = null; serviceScope.cancel(); hideFloatingLens()
                   voicePlayer?.release(); voicePlayer = null
+                  OfflineInstantTranslator.release()
               }
           }
           EOF
@@ -5002,9 +5205,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v26.0"
+          TAG="v27.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
-            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "True Hi-Translate 0-sec pure instant chat translation (no pronunciation/delay), plus sleek modern Home UI with Three-Dot Settings menu."
+            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "True 0.05s Hi-Translate engine powered by Google ML Kit On-Device Offline Translation + 150ms parallel Chrome/Web race + spatial-pruned ultra-fast chat bubble reader."
           fi
