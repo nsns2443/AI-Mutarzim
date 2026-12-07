@@ -58,15 +58,6 @@ jobs:
           android.nonTransitiveRClass=true
           EOF
 
-          cat << 'EOF' > app/proguard-rules.pro
-          -keep class com.aimutarzim.translator.** { *; }
-          -dontwarn okhttp3.**
-          -dontwarn okio.**
-          -dontwarn org.conscrypt.**
-          -dontwarn org.bouncycastle.**
-          -dontwarn org.openjsse.**
-          EOF
-
           cat << 'EOF' > app/build.gradle.kts
           plugins {
               id("com.android.application")
@@ -91,14 +82,12 @@ jobs:
                   minSdk = 26
                   targetSdk = 34
                   versionCode = 28
-                  versionName = "27.1"
+                  versionName = "28.0"
               }
 
               buildTypes {
                   release {
-                      isMinifyEnabled = true
-                      isShrinkResources = true
-                      proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
+                      isMinifyEnabled = false
                       signingConfig = signingConfigs.getByName("release")
                   }
               }
@@ -392,7 +381,7 @@ jobs:
                                   android:paddingTop="3dp"
                                   android:paddingRight="8dp"
                                   android:paddingBottom="3dp"
-                                  android:text="v27.1"
+                                  android:text="v28.0"
                                   android:textColor="#38BDF8"
                                   android:textSize="11.5sp"
                                   android:textStyle="bold" />
@@ -402,7 +391,7 @@ jobs:
                               android:layout_width="wrap_content"
                               android:layout_height="wrap_content"
                               android:layout_marginTop="2dp"
-                              android:text="Instant Chat Lens • Study Translator • Smart Keyboard"
+                              android:text="Study Translator • 4-Way Dictionary • Smart Keyboard"
                               android:textColor="#94A3B8"
                               android:textSize="12sp" />
                       </LinearLayout>
@@ -2130,7 +2119,6 @@ jobs:
               private lateinit var btnCheckUpdate: Button
 
               private val languages = arrayOf("Bengali", "English", "Arabic", "Urdu", "Hindi", "Spanish", "French")
-              private val modes = arrayOf("Instant Mode (Default Fast)", "Study Mode (All-in-One)")
               private val modelOptions = arrayOf("Fast & High Limit (500/day per key)", "Deep Book Quality (20/day per key)")
               private val voiceEngineOptions = arrayOf("AI Natural Male Voice (Auto-Fallback)", "Offline Instant Voice (Free Unlimited)")
               private val voiceFilterOptions = arrayOf("Urdu / Arabic Only (No Bangla)", "Translation Only", "Both (Original + Translation)")
@@ -2272,7 +2260,7 @@ jobs:
                           6 -> checkForGitHubUpdate(manual = true)
                           7 -> AlertDialog.Builder(this)
                               .setTitle("What's New in v${getCurrentVersionName()}")
-                              .setMessage("v27.1: Smaller app size (offline ML Kit removed), code shrinking, and a faster first-wins web translate race for instant chat.\n\n1. Hi-Translate style 0-sec pure instant chat translation (no pronunciation, no delay).\n2. Clean modern Home screen with Three-Dot (⋮) Settings menu.\n3. Study Mode (Drag) keeps full 3-line Original + Roman + Bengali, Noto Nastaliq Urdu, Male Voice (UR/AR Only), Tap-to-Word Meaning, Offline History & Bookmarks, and Gboard-grade Bangla Typing Memory.")
+                              .setMessage("1. Ultra-lightweight (~5 MB) build — removed heavy ML Kit offline bloat.\n2. Pure Study Mode (All-in-One) via Drag: strict 3-line Original + Roman + Bengali, Noto Nastaliq Urdu, Male Voice (UR/AR Only), Tap-to-Word Meaning, Offline History & Bookmarks.\n3. Clean Home screen with Three-Dot (⋮) Settings menu & Gboard-grade Bangla keyboard.")
                               .setPositiveButton("OK", null).show()
                       }
                       true
@@ -2368,9 +2356,6 @@ jobs:
                   addLabel("Default Translation Target Language")
                   val spLang = makeSpinner(languages, prefs.getInt("lang_idx", 0))
 
-                  addLabel("Translation Mode (Chat is always 0-sec Instant)")
-                  val spMode = makeSpinner(modes, prefs.getInt("mode_idx", 0))
-
                   addLabel("Book Quality / Speed")
                   val spModel = makeSpinner(modelOptions, prefs.getInt("model_pref_idx", 0))
 
@@ -2393,7 +2378,7 @@ jobs:
                               .putString("api_key", newKeys)
                               .putInt("lang_idx", spLang.selectedItemPosition)
                               .putString("target_lang", spLang.selectedItem.toString())
-                              .putInt("mode_idx", spMode.selectedItemPosition)
+                              .putInt("mode_idx", 0)
                               .putInt("model_pref_idx", spModel.selectedItemPosition)
                               .putInt("voice_engine_idx", spVoiceEng.selectedItemPosition)
                               .putInt("voice_filter_idx", spVoiceFilter.selectedItemPosition)
@@ -2650,7 +2635,7 @@ jobs:
                   b.show()
               }
 
-              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "27.1" } catch (_: Exception) { "27.1" }
+              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "28.0" } catch (_: Exception) { "28.0" }
 
               private fun isNewerVersion(remote: String, local: String): Boolean {
                   val r = remote.removePrefix("v").removePrefix("V").split(".").map { it.toIntOrNull() ?: 0 }
@@ -2789,9 +2774,8 @@ jobs:
 
                   val prefs = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE)
                   val lang = prefs.getString("target_lang", "Bengali") ?: "Bengali"
-                  val modeName = if (prefs.getInt("mode_idx", 0) == 1) "Study" else "Instant"
                   val vfName = when (prefs.getInt("voice_filter_idx", 0)) { 0 -> "UR/AR Only"; 1 -> "Trans Only"; else -> "Both" }
-                  tvActiveConfig.text = "Target: $lang • Mode: $modeName • Voice: $vfName"
+                  tvActiveConfig.text = "Target: $lang • Study Mode • Voice: $vfName"
 
                   val keysCount = ApiKeyManager.getKeys(this).size
                   tvApiQuickSummary.text = if (keysCount > 0) "Gemini Keys: $keysCount ready • Last: ${ApiKeyManager.getLastUsedModel(this)}" else "No Gemini API Key (Tap ⋮ -> Settings to add)"
@@ -4273,10 +4257,9 @@ jobs:
                       val session = ++quickChatSessionId
                       serviceScope.launch {
                           try {
-                              // Show tiny loading bubble while the web race runs
-                              showQuickChatOverlay("...", node.bounds, true, "⚡ Translating...")
+                              showQuickChatOverlay("...", node.bounds, true, "Mutarzim ➜ $targetLang")
 
-                              // Tier 1: Parallel 2-endpoint web race (Chrome Ex + GTX simultaneously, max 2.5s!)
+                              // Tier 2: Parallel 2-endpoint web race (Chrome Ex + GTX simultaneously, max 2.5s!)
                               val fastWeb = withContext(Dispatchers.IO) { callParallelWebTranslateRace(node.text) }
                               if (fastWeb != null && quickChatSessionId == session) {
                                   val sec = String.format(java.util.Locale.US, "%.2fs", (SystemClock.elapsedRealtime() - t0) / 1000.0)
@@ -4287,7 +4270,7 @@ jobs:
                                   return@launch
                               }
 
-                              // Tier 2: Fast Gemini fallback (only if web failed)
+                              // Tier 3: Fast Gemini fallback (only if both offline + web failed)
                               val ai = withContext(Dispatchers.IO) { translateChatWithGeminiFast(node.text) }
                               val finalRes = ai ?: "No internet. Try again."
                               chatCache[cacheKey] = finalRes
@@ -4314,27 +4297,16 @@ jobs:
                   return ApiKeyManager.callGemini(this, httpClient, null, prompt, forceFastModel = true, temperature = 0.1, maxOutputTokens = 180, maxTotalAttempts = 2).text?.trim()
               }
 
-              private suspend fun callParallelWebTranslateRace(text: String): String? {
+              private suspend fun callParallelWebTranslateRace(text: String): String? = coroutineScope {
                   val tl = when (targetLang) { "Bengali" -> "bn"; "English" -> "en"; "Arabic" -> "ar"; "Hindi" -> "hi"; "Urdu" -> "ur"; "Spanish" -> "es"; "French" -> "fr"; else -> "bn" }
                   val encoded = URLEncoder.encode(text, "UTF-8")
-                  val winner = CompletableDeferred<String?>()
-                  val remaining = java.util.concurrent.atomic.AtomicInteger(2)
-                  val raceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-                  val tasks = listOf<() -> String?>(
-                      { callChromeExTranslate(encoded, tl) },
-                      { callGtxTranslate(encoded, tl) }
-                  )
-                  for (task in tasks) {
-                      raceScope.launch {
-                          val r = try { task() } catch (_: Exception) { null }
-                          if (!r.isNullOrBlank()) winner.complete(r)
-                          else if (remaining.decrementAndGet() == 0) winner.complete(null)
-                      }
-                  }
-                  // First good answer wins immediately; the slower one is never waited for.
-                  val result = winner.await()
-                  raceScope.cancel()
-                  return result
+                  val d1 = async(Dispatchers.IO) { callChromeExTranslate(encoded, tl) }
+                  val d2 = async(Dispatchers.IO) { callGtxTranslate(encoded, tl) }
+                  val res1 = d1.await()
+                  if (!res1.isNullOrBlank()) { d2.cancel(); return@coroutineScope res1 }
+                  val res2 = d2.await()
+                  if (!res2.isNullOrBlank()) return@coroutineScope res2
+                  null
               }
 
               private fun callChromeExTranslate(encodedText: String, tl: String): String? {
@@ -5090,9 +5062,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v27.1"
+          TAG="v28.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
-            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Smaller app (ML Kit removed, code shrinking on) + true first-wins parallel Chrome/GTX web translate race for faster instant chat translation."
+            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Ultra-lightweight (~5 MB) Study Mode focused release: removed ML Kit bloat, kept clean Three-Dot UI, strict 3-line Study Mode (Noto Nastaliq Urdu + Male Voice + Tap-to-Word + Offline History/Bookmarks), and Gboard-grade Bangla keyboard."
           fi
