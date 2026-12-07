@@ -58,6 +58,15 @@ jobs:
           android.nonTransitiveRClass=true
           EOF
 
+          cat << 'EOF' > app/proguard-rules.pro
+          -keep class com.aimutarzim.translator.** { *; }
+          -dontwarn okhttp3.**
+          -dontwarn okio.**
+          -dontwarn org.conscrypt.**
+          -dontwarn org.bouncycastle.**
+          -dontwarn org.openjsse.**
+          EOF
+
           cat << 'EOF' > app/build.gradle.kts
           plugins {
               id("com.android.application")
@@ -81,13 +90,15 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 27
-                  versionName = "27.0"
+                  versionCode = 28
+                  versionName = "27.1"
               }
 
               buildTypes {
                   release {
-                      isMinifyEnabled = false
+                      isMinifyEnabled = true
+                      isShrinkResources = true
+                      proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
                       signingConfig = signingConfigs.getByName("release")
                   }
               }
@@ -110,7 +121,6 @@ jobs:
               implementation("com.google.android.material:material:1.12.0")
               implementation("com.squareup.okhttp3:okhttp:4.12.0")
               implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
-              implementation("com.google.mlkit:translate:17.0.3")
           }
           EOF
 
@@ -382,7 +392,7 @@ jobs:
                                   android:paddingTop="3dp"
                                   android:paddingRight="8dp"
                                   android:paddingBottom="3dp"
-                                  android:text="v27.0"
+                                  android:text="v27.1"
                                   android:textColor="#38BDF8"
                                   android:textSize="11.5sp"
                                   android:textStyle="bold" />
@@ -656,130 +666,6 @@ jobs:
           </ScrollView>
           EOF
 
-
-          cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/OfflineInstantTranslator.kt
-          package com.aimutarzim.translator
-
-          import com.google.android.gms.tasks.Task
-          import com.google.mlkit.common.model.DownloadConditions
-          import com.google.mlkit.common.model.RemoteModelManager
-          import com.google.mlkit.nl.translate.TranslateLanguage
-          import com.google.mlkit.nl.translate.TranslateRemoteModel
-          import com.google.mlkit.nl.translate.Translation
-          import com.google.mlkit.nl.translate.Translator
-          import com.google.mlkit.nl.translate.TranslatorOptions
-          import kotlinx.coroutines.suspendCancellableCoroutine
-          import java.util.concurrent.ConcurrentHashMap
-          import kotlin.coroutines.resume
-
-          object OfflineInstantTranslator {
-
-              private val translators = ConcurrentHashMap<String, Translator>()
-              private val downloadedCache = ConcurrentHashMap<String, Boolean>()
-              private val downloadingPairs = ConcurrentHashMap.newKeySet<String>()
-
-              private suspend fun <T> awaitTaskOrNull(task: Task<T>): T? = suspendCancellableCoroutine { cont ->
-                  task.addOnSuccessListener { res -> if (cont.isActive) cont.resume(res) }
-                      .addOnFailureListener { if (cont.isActive) cont.resume(null) }
-              }
-
-              fun mapTargetLang(name: String): String = when (name) {
-                  "Bengali" -> TranslateLanguage.BENGALI
-                  "English" -> TranslateLanguage.ENGLISH
-                  "Arabic" -> TranslateLanguage.ARABIC
-                  "Urdu" -> TranslateLanguage.URDU
-                  "Hindi" -> TranslateLanguage.HINDI
-                  "Spanish" -> TranslateLanguage.SPANISH
-                  "French" -> TranslateLanguage.FRENCH
-                  else -> TranslateLanguage.BENGALI
-              }
-
-              fun detectSourceLang(text: String): String {
-                  val hasArabicScript = text.any { it in '\u0600'..'\u06FF' || it in '\u0750'..'\u077F' || it in '\u08A0'..'\u08FF' }
-                  if (hasArabicScript) {
-                      val urduChars = charArrayOf('پ', 'چ', 'ژ', 'گ', 'ٹ', 'ڈ', 'ڑ', 'ں', 'ے', 'ہ', 'ھ', 'ی', 'ک', '۔')
-                      return if (text.any { it in urduChars }) TranslateLanguage.URDU else TranslateLanguage.ARABIC
-                  }
-                  if (text.any { it in '\u0980'..'\u09FF' }) return TranslateLanguage.BENGALI
-                  if (text.any { it in '\u0900'..'\u097F' }) return TranslateLanguage.HINDI
-                  return TranslateLanguage.ENGLISH
-              }
-
-              private fun getOrCreateTranslator(src: String, dst: String): Translator {
-                  val key = "$src->$dst"
-                  return translators.getOrPut(key) {
-                      val opts = TranslatorOptions.Builder()
-                          .setSourceLanguage(src)
-                          .setTargetLanguage(dst)
-                          .build()
-                      Translation.getClient(opts)
-                  }
-              }
-
-              fun prewarmCommonModels(targetLangName: String) {
-                  val dst = mapTargetLang(targetLangName)
-                  val sources = listOf(TranslateLanguage.URDU, TranslateLanguage.ARABIC, TranslateLanguage.ENGLISH)
-                  val cond = DownloadConditions.Builder().build()
-                  for (src in sources) {
-                      if (src == dst) continue
-                      val key = "$src->$dst"
-                      if (downloadingPairs.add(key)) {
-                          val tr = getOrCreateTranslator(src, dst)
-                          tr.downloadModelIfNeeded(cond)
-                              .addOnSuccessListener {
-                                  downloadedCache[src] = true
-                                  downloadedCache[dst] = true
-                                  downloadingPairs.remove(key)
-                              }
-                              .addOnFailureListener { downloadingPairs.remove(key) }
-                      }
-                  }
-              }
-
-              private suspend fun isLangDownloaded(lang: String): Boolean {
-                  if (downloadedCache[lang] == true) return true
-                  val mgr = RemoteModelManager.getInstance()
-                  val model = TranslateRemoteModel.Builder(lang).build()
-                  val ok = awaitTaskOrNull(mgr.isModelDownloaded(model)) == true
-                  if (ok) downloadedCache[lang] = true
-                  return ok
-              }
-
-              suspend fun translateIfReady(text: String, targetLangName: String): String? {
-                  val src = detectSourceLang(text)
-                  val dst = mapTargetLang(targetLangName)
-                  if (src == dst) return null
-
-                  val srcReady = isLangDownloaded(src)
-                  val dstReady = isLangDownloaded(dst)
-                  val tr = getOrCreateTranslator(src, dst)
-
-                  if (srcReady && dstReady) {
-                      return awaitTaskOrNull(tr.translate(text))?.trim()?.takeIf { it.isNotEmpty() }
-                  } else {
-                      // Kick off background download for next time without blocking now!
-                      val key = "$src->$dst"
-                      if (downloadingPairs.add(key)) {
-                          tr.downloadModelIfNeeded(DownloadConditions.Builder().build())
-                              .addOnSuccessListener {
-                                  downloadedCache[src] = true
-                                  downloadedCache[dst] = true
-                                  downloadingPairs.remove(key)
-                              }
-                              .addOnFailureListener { downloadingPairs.remove(key) }
-                      }
-                      return null
-                  }
-              }
-
-              fun release() {
-                  for (tr in translators.values) {
-                      try { tr.close() } catch (_: Exception) {}
-                  }
-                  translators.clear()
-              }
-          }
-          EOF
 
           cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/TeacherVoicePlayer.kt
           package com.aimutarzim.translator
@@ -2386,7 +2272,7 @@ jobs:
                           6 -> checkForGitHubUpdate(manual = true)
                           7 -> AlertDialog.Builder(this)
                               .setTitle("What's New in v${getCurrentVersionName()}")
-                              .setMessage("1. Hi-Translate style 0-sec pure instant chat translation (no pronunciation, no delay).\n2. Clean modern Home screen with Three-Dot (⋮) Settings menu.\n3. Study Mode (Drag) keeps full 3-line Original + Roman + Bengali, Noto Nastaliq Urdu, Male Voice (UR/AR Only), Tap-to-Word Meaning, Offline History & Bookmarks, and Gboard-grade Bangla Typing Memory.")
+                              .setMessage("v27.1: Smaller app size (offline ML Kit removed), code shrinking, and a faster first-wins web translate race for instant chat.\n\n1. Hi-Translate style 0-sec pure instant chat translation (no pronunciation, no delay).\n2. Clean modern Home screen with Three-Dot (⋮) Settings menu.\n3. Study Mode (Drag) keeps full 3-line Original + Roman + Bengali, Noto Nastaliq Urdu, Male Voice (UR/AR Only), Tap-to-Word Meaning, Offline History & Bookmarks, and Gboard-grade Bangla Typing Memory.")
                               .setPositiveButton("OK", null).show()
                       }
                       true
@@ -2764,7 +2650,7 @@ jobs:
                   b.show()
               }
 
-              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "27.0" } catch (_: Exception) { "27.0" }
+              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "27.1" } catch (_: Exception) { "27.1" }
 
               private fun isNewerVersion(remote: String, local: String): Boolean {
                   val r = remote.removePrefix("v").removePrefix("V").split(".").map { it.toIntOrNull() ?: 0 }
@@ -3969,7 +3855,6 @@ jobs:
                   voicePlayer = TeacherVoicePlayer(this)
                   urduNastaliqTypeface = try { Typeface.createFromAsset(assets, "fonts/NotoNastaliqUrdu-Regular.ttf") } catch (_: Exception) { null }
                   loadPrefs()
-                  OfflineInstantTranslator.prewarmCommonModels(targetLang)
                   if (getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE).getBoolean("lens_enabled", true)) reloadConfigAndShow()
               }
 
@@ -4388,20 +4273,10 @@ jobs:
                       val session = ++quickChatSessionId
                       serviceScope.launch {
                           try {
-                              // Tier 1: On-Device Google ML Kit Offline Translation (~0.04s - 0.08s, true Hi-Translate speed!)
-                              val offline = OfflineInstantTranslator.translateIfReady(node.text, targetLang)
-                              if (offline != null && quickChatSessionId == session) {
-                                  val sec = String.format(java.util.Locale.US, "%.2fs", (SystemClock.elapsedRealtime() - t0) / 1000.0)
-                                  chatCache[cacheKey] = offline
-                                  TranslationHistoryManager.addEntry(this@MutarzimAccessibilityService, "${node.text}\n➜ $offline", targetLang, "Chat")
-                                  showQuickChatOverlay(offline, node.bounds, false, "⚡ Offline ($sec)")
-                                  return@launch
-                              }
-
-                              // Show tiny loading bubble only if offline pack is still downloading
+                              // Show tiny loading bubble while the web race runs
                               showQuickChatOverlay("...", node.bounds, true, "⚡ Translating...")
 
-                              // Tier 2: Parallel 2-endpoint web race (Chrome Ex + GTX simultaneously, max 2.5s!)
+                              // Tier 1: Parallel 2-endpoint web race (Chrome Ex + GTX simultaneously, max 2.5s!)
                               val fastWeb = withContext(Dispatchers.IO) { callParallelWebTranslateRace(node.text) }
                               if (fastWeb != null && quickChatSessionId == session) {
                                   val sec = String.format(java.util.Locale.US, "%.2fs", (SystemClock.elapsedRealtime() - t0) / 1000.0)
@@ -4412,7 +4287,7 @@ jobs:
                                   return@launch
                               }
 
-                              // Tier 3: Fast Gemini fallback (only if both offline + web failed)
+                              // Tier 2: Fast Gemini fallback (only if web failed)
                               val ai = withContext(Dispatchers.IO) { translateChatWithGeminiFast(node.text) }
                               val finalRes = ai ?: "No internet. Try again."
                               chatCache[cacheKey] = finalRes
@@ -4439,16 +4314,27 @@ jobs:
                   return ApiKeyManager.callGemini(this, httpClient, null, prompt, forceFastModel = true, temperature = 0.1, maxOutputTokens = 180, maxTotalAttempts = 2).text?.trim()
               }
 
-              private suspend fun callParallelWebTranslateRace(text: String): String? = coroutineScope {
+              private suspend fun callParallelWebTranslateRace(text: String): String? {
                   val tl = when (targetLang) { "Bengali" -> "bn"; "English" -> "en"; "Arabic" -> "ar"; "Hindi" -> "hi"; "Urdu" -> "ur"; "Spanish" -> "es"; "French" -> "fr"; else -> "bn" }
                   val encoded = URLEncoder.encode(text, "UTF-8")
-                  val d1 = async(Dispatchers.IO) { callChromeExTranslate(encoded, tl) }
-                  val d2 = async(Dispatchers.IO) { callGtxTranslate(encoded, tl) }
-                  val res1 = d1.await()
-                  if (!res1.isNullOrBlank()) { d2.cancel(); return@coroutineScope res1 }
-                  val res2 = d2.await()
-                  if (!res2.isNullOrBlank()) return@coroutineScope res2
-                  null
+                  val winner = CompletableDeferred<String?>()
+                  val remaining = java.util.concurrent.atomic.AtomicInteger(2)
+                  val raceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+                  val tasks = listOf<() -> String?>(
+                      { callChromeExTranslate(encoded, tl) },
+                      { callGtxTranslate(encoded, tl) }
+                  )
+                  for (task in tasks) {
+                      raceScope.launch {
+                          val r = try { task() } catch (_: Exception) { null }
+                          if (!r.isNullOrBlank()) winner.complete(r)
+                          else if (remaining.decrementAndGet() == 0) winner.complete(null)
+                      }
+                  }
+                  // First good answer wins immediately; the slower one is never waited for.
+                  val result = winner.await()
+                  raceScope.cancel()
+                  return result
               }
 
               private fun callChromeExTranslate(encodedText: String, tl: String): String? {
@@ -5152,7 +5038,6 @@ jobs:
                   super.onDestroy()
                   instance = null; serviceScope.cancel(); hideFloatingLens()
                   voicePlayer?.release(); voicePlayer = null
-                  OfflineInstantTranslator.release()
               }
           }
           EOF
@@ -5205,9 +5090,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v27.0"
+          TAG="v27.1"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
-            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "True 0.05s Hi-Translate engine powered by Google ML Kit On-Device Offline Translation + 150ms parallel Chrome/Web race + spatial-pruned ultra-fast chat bubble reader."
+            gh release create "$TAG" Mutarzim.apk --title "Mutarzim $TAG" --notes "Smaller app (ML Kit removed, code shrinking on) + true first-wins parallel Chrome/GTX web translate race for faster instant chat translation."
           fi
