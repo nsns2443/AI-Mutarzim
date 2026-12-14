@@ -2477,7 +2477,7 @@ jobs:
                       val svc = MutarzimAccessibilityService.instance
                       if (svc != null) {
                           svc.enterBankSafeMode()
-                          btnStart.postDelayed({ updateStatusUI() }, 600)
+                          tvStatus.postDelayed({ updateStatusUI() }, 600)
                       } else {
                           Toast.makeText(this, "Accessibility is already OFF — Banking apps are safe to use!", Toast.LENGTH_SHORT).show()
                       }
