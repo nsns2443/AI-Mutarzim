@@ -81,8 +81,8 @@ jobs:
                   applicationId = "com.aimutarzim.translator"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 29
-                  versionName = "29.0"
+                  versionCode = 30
+                  versionName = "30.0"
               }
 
               buildTypes {
@@ -137,7 +137,7 @@ jobs:
           cat << 'EOF' > app/src/main/res/xml/accessibility_service_config.xml
           <?xml version="1.0" encoding="utf-8"?>
           <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+              android:accessibilityEventTypes="typeWindowStateChanged"
               android:accessibilityFeedbackType="feedbackGeneric"
               android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
               android:canRetrieveWindowContent="true"
@@ -381,7 +381,7 @@ jobs:
                                   android:paddingTop="3dp"
                                   android:paddingRight="8dp"
                                   android:paddingBottom="3dp"
-                                  android:text="v29.0"
+                                  android:text="v30.0"
                                   android:textColor="#38BDF8"
                                   android:textSize="11.5sp"
                                   android:textStyle="bold" />
@@ -499,6 +499,18 @@ jobs:
                           android:textSize="13.5sp"
                           android:textStyle="bold" />
                   </LinearLayout>
+
+                  <Button
+                      android:id="@+id/btnBankMode"
+                      android:layout_width="match_parent"
+                      android:layout_height="44dp"
+                      android:layout_marginTop="8dp"
+                      android:backgroundTint="#1E293B"
+                      android:text="🏦 Bank Mode (1-Tap Pause Accessibility)"
+                      android:textAllCaps="false"
+                      android:textColor="#FBBF24"
+                      android:textSize="13sp"
+                      android:textStyle="bold" />
 
                   <!-- Keyboard Section -->
                   <TextView
@@ -1140,11 +1152,10 @@ jobs:
                   val obj = stats.optJSONObject(id) ?: JSONObject()
                   val lower = errMsg.lowercase()
                   if (httpCode == 429 || lower.contains("quota") || lower.contains("rate limit") || lower.contains("resource_exhausted")) {
-                      val coolMs = if (lower.contains("day") || lower.contains("daily") || lower.contains("quota")) 10 * 60 * 1000L else 60 * 1000L
+                      val coolMs = if (lower.contains("day") || lower.contains("daily")) 10 * 60 * 1000L else 35 * 1000L
                       val until = System.currentTimeMillis() + coolMs
                       if (model == MODEL_FAST) obj.put("cool_fast", until) else obj.put("cool_qual", until)
-                  } else if ((httpCode == 400 || httpCode == 401 || httpCode == 403) &&
-                      (lower.contains("api key") || lower.contains("invalid") || lower.contains("permission"))) {
+                  } else if (httpCode == 401 || lower.contains("api_key_invalid") || lower.contains("api key not valid") || lower.contains("api key expired")) {
                       obj.put("invalid", true)
                   }
                   stats.put(id, obj)
@@ -1171,7 +1182,7 @@ jobs:
                   if (keys.isEmpty()) return GeminiResult(null, "Please set your Gemini API Key in Mutarzim app.")
                   val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
                   val models = when {
-                      forceFastModel -> listOf(MODEL_FAST)
+                      forceFastModel -> listOf(MODEL_FAST, MODEL_QUALITY)
                       preferQuality || prefs.getInt("model_pref_idx", 0) == 1 -> listOf(MODEL_QUALITY, MODEL_FAST)
                       else -> listOf(MODEL_FAST, MODEL_QUALITY)
                   }
@@ -1538,6 +1549,7 @@ jobs:
           cat << 'EOF' > app/src/main/java/com/aimutarzim/translator/GoogleInputHelper.kt
           package com.aimutarzim.translator
 
+          import okhttp3.ConnectionPool
           import okhttp3.OkHttpClient
           import okhttp3.Request
           import org.json.JSONArray
@@ -1545,12 +1557,15 @@ jobs:
           import java.util.concurrent.TimeUnit
 
           object GoogleInputHelper {
-              private val fastClient = OkHttpClient.Builder().connectTimeout(2, TimeUnit.SECONDS).readTimeout(2, TimeUnit.SECONDS).build()
+              private val fastClient = OkHttpClient.Builder()
+                  .connectionPool(ConnectionPool(4, 3, TimeUnit.MINUTES))
+                  .connectTimeout(1800, TimeUnit.MILLISECONDS)
+                  .readTimeout(2000, TimeUnit.MILLISECONDS)
+                  .callTimeout(2500, TimeUnit.MILLISECONDS)
+                  .build()
 
-              fun fetchSuggestions(word: String, isBangla: Boolean, limit: Int = 5): List<String> {
-                  if (word.length < 2) return emptyList()
+              private fun querySingle(word: String, itc: String, limit: Int): List<String> {
                   return try {
-                      val itc = if (isBangla) "bn-t-i0-und" else "en-t-i0-und"
                       val url = "https://inputtools.google.com/request?text=${URLEncoder.encode(word, "UTF-8")}&itc=$itc&num=$limit&cp=0&cs=1&ie=utf-8&oe=utf-8&app=demopage"
                       fastClient.newCall(Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").build()).execute().use { resp ->
                           if (!resp.isSuccessful) return emptyList()
@@ -1565,6 +1580,19 @@ jobs:
                           result
                       }
                   } catch (_: Exception) { emptyList() }
+              }
+
+              fun fetchSuggestions(word: String, isBangla: Boolean, limit: Int = 8): List<String> {
+                  if (word.length < 2) return emptyList()
+                  val itc = if (isBangla) "bn-t-i0-und" else "en-t-i0-und"
+                  if (!isBangla) return querySingle(word, itc, limit)
+                  val repaired = BanglishConverter.repairSwappedH(word)
+                  val merged = mutableListOf<String>()
+                  if (repaired != word.lowercase()) {
+                      querySingle(repaired, itc, limit).forEach { if (it !in merged) merged.add(it) }
+                  }
+                  querySingle(word, itc, limit).forEach { if (it !in merged) merged.add(it) }
+                  return merged.take(limit)
               }
           }
           EOF
@@ -1763,7 +1791,37 @@ jobs:
                   "likhe" to "লিখে", "poreche" to "পড়েছে", "hoyni" to "হয়নি", "korini" to "করিনি",
                   "parbo" to "পারবো", "parben" to "পারবেন", "parbe" to "পারবে", "jaben" to "যাবেন",
                   "asben" to "আসবেন", "korben" to "করবেন", "bolben" to "বলবেন", "dekhben" to "দেখবেন",
-                  "diben" to "দিবেন", "niben" to "নিবেন", "thakben" to "থাকবেন", "janaben" to "জানাবেন"
+                  "diben" to "দিবেন", "niben" to "নিবেন", "thakben" to "থাকবেন", "janaben" to "জানাবেন",
+                  "mughdo" to "মুগ্ধ", "mugdho" to "মুগ্ধ", "mugdo" to "মুগ্ধ", "mugdh" to "মুগ্ধ",
+                  "lokta" to "লোকটা", "loktar" to "লোকটার", "lokti" to "লোকটি", "loktir" to "লোকটির",
+                  "ei" to "এই", "oi" to "ওই", "sei" to "সেই", "te" to "তে", "ke" to "কে", "er" to "এর",
+                  "shudhu" to "শুধু", "sudhu" to "শুধু", "juddho" to "যুদ্ধ", "judho" to "যুদ্ধ", "judhdo" to "যুদ্ধ",
+                  "buddhi" to "বুদ্ধি", "budhi" to "বুদ্ধি", "buddhiman" to "বুদ্ধিমান", "shondeho" to "সন্দেহ", "sondeh" to "সন্দেহ",
+                  "biddut" to "বিদ্যুৎ", "bidyut" to "বিদ্যুৎ", "mohobbot" to "মহব্বত", "muhobbot" to "মহব্বত",
+                  "proshongsha" to "প্রশংসা", "prosonsa" to "প্রশংসা", "obak" to "অবাক", "aschorjo" to "আশ্চর্য", "ascorjo" to "আশ্চর্য",
+                  "dhormo" to "ধর্ম", "kormo" to "কর্ম", "shomman" to "সম্মান", "somman" to "সম্মান",
+                  "shomporko" to "সম্পর্ক", "somporko" to "সম্পর্ক", "poribar" to "পরিবার", "desh" to "দেশ", "bidesh" to "বিদেশ",
+                  "bazar" to "বাজার", "dokan" to "দোকান", "gari" to "গাড়ি", "rasta" to "রাস্তা", "ghor" to "ঘর",
+                  "khabar" to "খাবার", "chokh" to "চোখ", "mukh" to "মুখ", "hat" to "হাত", "mon" to "মন", "pran" to "প্রাণ",
+                  "golpo" to "গল্প", "gaan" to "গান", "chobi" to "ছবি", "video" to "ভিডিও", "bank" to "ব্যাংক",
+                  "poisha" to "পয়সা", "hishab" to "হিসাব", "hisab" to "হিসাব", "proti" to "প্রতি", "protita" to "প্রতিটা",
+                  "shobkichu" to "সবকিছু", "sobkichu" to "সবকিছু", "onno" to "অন্য", "onnoder" to "অন্যদের",
+                  "nije" to "নিজে", "nijer" to "নিজের", "amake" to "আমাকে", "tomake" to "তোমাকে", "apnake" to "আপনাকে",
+                  "take" to "তাকে", "taderke" to "তাদেরকে", "tokhon" to "তখন", "jokhon" to "যখন", "jekhane" to "যেখানে",
+                  "jehetu" to "যেহেতু", "tai" to "তাই", "tobuo" to "তবুও", "jodio" to "যদিও", "nahole" to "নাহলে",
+                  "kichui" to "কিছুই", "keui" to "কেউই", "ekbar" to "একবার", "duibar" to "দুইবার", "onekbar" to "অনেকবার",
+                  "beshi" to "বেশি", "besi" to "বেশি", "kom" to "কম", "boro" to "বড়", "choto" to "ছোট",
+                  "notun" to "নতুন", "purano" to "পুরনো", "purono" to "পুরনো", "osadharon" to "অসাধারণ",
+                  "darun" to "দারুণ", "chomotkar" to "চমৎকার", "khushi" to "খুশি", "khusi" to "খুশি",
+                  "dukkho" to "দুঃখ", "dukho" to "দুঃখ", "rag" to "রাগ", "bhoy" to "ভয়", "voy" to "ভয়",
+                  "asha" to "আশা", "shopno" to "স্বপ্ন", "sopno" to "স্বপ্ন", "diner" to "দিনের", "rater" to "রাতের",
+                  "aj" to "আজ", "goto" to "গত", "agami" to "আগামী", "bochor" to "বছর", "bosor" to "বছর",
+                  "mash" to "মাস", "mas" to "মাস", "soptaho" to "সপ্তাহ", "shoptahe" to "সপ্তাহে",
+                  "bhalobasha" to "ভালোবাসা", "valobasha" to "ভালোবাসা", "valobasa" to "ভালোবাসা",
+                  "shombhob" to "সম্ভব", "sombhob" to "সম্ভব", "oshombhob" to "অসম্ভব", "shotti" to "সত্যি",
+                  "mittha" to "মিথ্যা", "shotto" to "সত্য", "bujhini" to "বুঝিনি", "janina" to "জানিনা", "jani" to "জানি",
+                  "parchi" to "পারছি", "parchina" to "পারছিনা", "bolbo" to "বলবো", "dekhbo" to "দেখবো", "shunbo" to "শুনবো",
+                  "dibo" to "দিবো", "nibo" to "নিবো", "thakbo" to "থাকবো", "likhbo" to "লিখবো", "porbo" to "পড়বো"
               )
 
               private val englishCorrections = mapOf(
@@ -1814,27 +1872,44 @@ jobs:
                   return sb.toString()
               }
 
-              private fun editDistanceWithinOne(a: String, b: String): Boolean {
+              fun repairSwappedH(input: String): String {
+                  var s = input.lowercase()
+                  s = s.replace("ghd", "gdh")
+                      .replace("dhd", "ddh")
+                      .replace("bhd", "bdh")
+                      .replace("thd", "tdh")
+                      .replace("kht", "kth")
+                      .replace("shd", "sdh")
+                  return s
+              }
+
+              private fun editDistanceCapped(a: String, b: String, maxDist: Int): Int {
                   val la = a.length; val lb = b.length
-                  if (abs(la - lb) > 1) return false
-                  var i = 0; var j = 0; var diffs = 0
-                  while (i < la && j < lb) {
-                      if (a[i] == b[j]) { i++; j++ }
-                      else {
-                          diffs++; if (diffs > 1) return false
-                          if (la > lb) i++ else if (lb > la) j++ else { i++; j++ }
+                  if (abs(la - lb) > maxDist) return maxDist + 1
+                  var prev = IntArray(lb + 1) { it }
+                  var curr = IntArray(lb + 1)
+                  for (i in 1..la) {
+                      curr[0] = i
+                      var rowMin = curr[0]
+                      val ca = a[i - 1]
+                      for (j in 1..lb) {
+                          val cost = if (ca == b[j - 1]) 0 else 1
+                          val v = minOf(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
+                          curr[j] = v
+                          if (v < rowMin) rowMin = v
                       }
+                      if (rowMin > maxDist) return maxDist + 1
+                      val tmp = prev; prev = curr; curr = tmp
                   }
-                  if (i < la || j < lb) diffs++
-                  return diffs <= 1
+                  return prev[lb]
               }
 
               private fun findFuzzyBanglaMatches(raw: String, maxMatches: Int = 3): List<String> {
-                  val lower = raw.lowercase()
+                  val lower = repairSwappedH(raw)
                   val out = mutableListOf<String>()
                   fun add(w: String) { if (w !in out && out.size < maxMatches) out.add(w) }
 
-                  // 1. Exact phonetic skeleton match (e.g. obosi / obossi / oboshoy -> অবশ্যই)
+                  // 1. Exact phonetic skeleton match (e.g. obosi/obossi -> অবশ্যই, mughdo -> মুগ্ধ)
                   val sk = phoneticSkeleton(lower)
                   skeletonIndex[sk]?.forEach { add(it) }
 
@@ -1848,14 +1923,18 @@ jobs:
                       }
                   }
 
-                  // 3. Edit-distance <= 1 fuzzy match on phonetic skeleton (e.g. dhonobd -> ধন্যবাদ, bngla -> বাংলা)
+                  // 3. Edit-distance <= 1 (or <= 2 for longer typos >= 5 chars) ranked by closest match
                   if (sk.length >= 4 && out.size < maxMatches) {
+                      val maxDist = if (sk.length >= 5) 2 else 1
+                      val scored = mutableListOf<Pair<Int, String>>()
                       for ((kSk, words) in skeletonIndex) {
-                          if (kSk != sk && editDistanceWithinOne(sk, kSk)) {
-                              words.forEach { add(it) }
-                              if (out.size >= maxMatches) break
+                          if (kSk == sk) continue
+                          val d = editDistanceCapped(sk, kSk, maxDist)
+                          if (d <= maxDist) {
+                              for (w in words) scored.add(d to w)
                           }
                       }
+                      scored.sortedBy { it.first }.forEach { add(it.second) }
                   }
                   return out
               }
@@ -1915,26 +1994,35 @@ jobs:
                   return sb.toString()
               }
 
-              fun convert(input: String): String =
-                  commonWords[input.lowercase()] ?: findFuzzyBanglaMatches(input, 1).firstOrNull() ?: convertPhonetic(input, true)
+              private fun isGarbledConjunct(w: String): Boolean =
+                  w.contains("ঘ্ধ") || w.contains("ধ্ধ") || w.contains("ভ্ধ") || w.contains("খ্থ")
+
+              fun convert(input: String): String {
+                  val lower = input.lowercase()
+                  val repaired = repairSwappedH(lower)
+                  return commonWords[lower] ?: commonWords[repaired] ?: findFuzzyBanglaMatches(repaired, 1).firstOrNull() ?: convertPhonetic(repaired, true)
+              }
 
               fun getBanglaSuggestions(raw: String, personalMatches: List<String> = emptyList(), googleMatches: List<String> = emptyList(), maxCount: Int = 6): List<String> {
                   if (raw.isEmpty()) return emptyList()
                   val lower = raw.lowercase()
+                  val repaired = repairSwappedH(lower)
                   val bnList = mutableListOf<String>()
-                  fun addBn(s: String) { if (s.isNotBlank() && s !in bnList) bnList.add(s) }
+                  fun addBn(s: String) { if (s.isNotBlank() && !isGarbledConjunct(s) && s !in bnList) bnList.add(s) }
 
                   // 1. Personal dictionary & learned memory first
                   personalMatches.forEach(::addBn)
-                  // 2. Google Input Tools live suggestions (also handles typos)
-                  googleMatches.forEach(::addBn)
-                  // 3. Exact & Fuzzy Phonetic Banglish matches (obosi/obossi -> অবশ্যই!)
+                  // 2. Exact dictionary match (including swapped-h repair: mughdo -> মুগ্ধ!)
                   commonWords[lower]?.let(::addBn)
-                  findFuzzyBanglaMatches(raw, 3).forEach(::addBn)
-                  // 4. Rule-based phonetic conversion
-                  val withConj = convertPhonetic(raw, true); addBn(withConj)
+                  if (repaired != lower) commonWords[repaired]?.let(::addBn)
+                  // 3. Google Input Tools live suggestions (filtered against garbled conjuncts)
+                  googleMatches.forEach(::addBn)
+                  // 4. Fuzzy Phonetic Banglish matches (obosi -> অবশ্যই, prosonsa -> প্রশংসা)
+                  findFuzzyBanglaMatches(repaired, 3).forEach(::addBn)
+                  // 5. Rule-based phonetic conversion on repaired input
+                  val withConj = convertPhonetic(repaired, true); addBn(withConj)
                   if (withConj.contains("স্ত")) addBn(withConj.replace("স্ত", "ষ্ট"))
-                  addBn(convertPhonetic(raw, false))
+                  addBn(convertPhonetic(repaired, false))
 
                   // Bilingual Gboard-style layout: Top 3 Bengali candidates + English word right beside them!
                   val out = mutableListOf<String>()
@@ -2007,7 +2095,37 @@ jobs:
                   "কোনো" to listOf("সমস্যা", "কাজ", "খবর", "দরকার"),
                   "আমার" to listOf("কাছে", "সাথে", "মনে", "কাজ", "নাম"),
                   "তোমার" to listOf("সাথে", "কাছে", "খবর", "কাজ"),
-                  "আপনার" to listOf("সাথে", "কাছে", "কাজ", "নাম্বার")
+                  "আপনার" to listOf("সাথে", "কাছে", "কাজ", "নাম্বার"),
+                  "এই" to listOf("লোকটার", "কথা", "কাজ", "বিষয়ে", "অ্যাপ"),
+                  "সব" to listOf("কিছু", "সময়", "চেয়ে", "কাজ", "ঠিক"),
+                  "কিছু" to listOf("দিন", "সময়", "মানুষ", "কথা", "না"),
+                  "দিন" to listOf("দিন", "রাত", "পরে", "আগে", "ধরে"),
+                  "খুব" to listOf("ভালো", "সুন্দর", "দ্রুত", "বেশি", "মুগ্ধ"),
+                  "একদম" to listOf("সঠিক", "ঠিক", "ভালো", "সুন্দর", "নতুন"),
+                  "কথা" to listOf("বলে", "শুনে", "মনে", "হচ্ছে", "আছে"),
+                  "কাজ" to listOf("করছে", "করতে", "হচ্ছে", "শেষ", "আছে"),
+                  "মনে" to listOf("হচ্ছে", "হয়", "করি", "আছে", "পড়ছে"),
+                  "হয়তো" to listOf("এখন", "পরে", "ভালো", "কোনো"),
+                  "অবশ্যই" to listOf("করবো", "যাবো", "ভালো", "হবে", "দরকার"),
+                  "মানুষ" to listOf("অনেক", "খুব", "ভালো", "সবসময়"),
+                  "সময়" to listOf("মতো", "নাই", "হলে", "লাগবে", "দিয়ে"),
+                  "কারণ" to listOf("এটা", "আমি", "সে", "তারা", "এখন"),
+                  "যদি" to listOf("কোনো", "সমস্যা", "সম্ভব", "ভালো", "তুমি"),
+                  "তাহলে" to listOf("আমি", "এটা", "ভালো", "আরো", "এখন"),
+                  "কিন্তু" to listOf("এখন", "আমি", "এটা", "কোনো", "তারা"),
+                  "তারপর" to listOf("আমি", "আবার", "সে", "এখন", "কি"),
+                  "আজকে" to listOf("অনেক", "খুব", "সকালে", "রাতে", "একটু"),
+                  "বাসায়" to listOf("আছি", "যাচ্ছি", "গিয়ে", "এসে", "থাকবো"),
+                  "ফোন" to listOf("করবো", "করো", "দিয়েছি", "ধরো", "করেছিলাম"),
+                  "মেসেজ" to listOf("দিয়েছি", "করেছি", "দেখো", "পাঠাও"),
+                  "আলহামদুলিল্লাহ" to listOf("ভালো", "অনেক", "সব", "ঠিক"),
+                  "মাশাআল্লাহ" to listOf("অনেক", "খুব", "সুন্দর", "দারুণ"),
+                  "জাযাকাল্লাহ" to listOf("খাইরান", "ভাই", "অনেক"),
+                  "ভাই" to listOf("কেমন", "একটা", "আজকে", "এখন", "ভালো"),
+                  "সমস্যা" to listOf("নাই", "নেই", "হচ্ছে", "সমাধান", "আছে"),
+                  "বই" to listOf("পড়ছি", "পড়া", "থেকে", "নিয়ে"),
+                  "শব্দ" to listOf("গুলো", "অর্থ", "সঠিক", "লিখলে"),
+                  "ব্যাংক" to listOf("অ্যাপ", "একাউন্ট", "থেকে", "টাকা")
               )
 
               @Synchronized
@@ -2353,6 +2471,16 @@ jobs:
                       getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE).edit().putBoolean("lens_enabled", false).apply()
                       MutarzimAccessibilityService.instance?.hideFloatingLens()
                       Toast.makeText(this, "Floating lens hidden.", Toast.LENGTH_SHORT).show()
+                  }
+
+                  findViewById<Button>(R.id.btnBankMode).setOnClickListener {
+                      val svc = MutarzimAccessibilityService.instance
+                      if (svc != null) {
+                          svc.enterBankSafeMode()
+                          btnStart.postDelayed({ updateStatusUI() }, 600)
+                      } else {
+                          Toast.makeText(this, "Accessibility is already OFF — Banking apps are safe to use!", Toast.LENGTH_SHORT).show()
+                      }
                   }
 
                   findViewById<Button>(R.id.btnEnableKeyboard).setOnClickListener {
@@ -2770,7 +2898,7 @@ jobs:
                   b.show()
               }
 
-              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "29.0" } catch (_: Exception) { "29.0" }
+              private fun getCurrentVersionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "30.0" } catch (_: Exception) { "30.0" }
 
               private fun isNewerVersion(remote: String, local: String): Boolean {
                   val r = remote.removePrefix("v").removePrefix("V").split(".").map { it.toIntOrNull() ?: 0 }
@@ -2957,6 +3085,7 @@ jobs:
           import android.widget.Toast
           import androidx.core.content.ContextCompat
           import kotlinx.coroutines.*
+          import okhttp3.ConnectionPool
           import okhttp3.OkHttpClient
           import java.io.File
           import java.util.concurrent.TimeUnit
@@ -3038,7 +3167,7 @@ jobs:
               }
 
               private val imeScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-              private val httpClient = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
+              private val httpClient = OkHttpClient.Builder().connectionPool(ConnectionPool(4, 5, TimeUnit.MINUTES)).connectTimeout(8, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).writeTimeout(15, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
 
               override fun onCreate() {
                   super.onCreate()
@@ -3406,8 +3535,8 @@ jobs:
                   renderSuggestionChips(instant, langSnap, raw)
                   if (cachedGoogle.isEmpty() && (langSnap == LANG_BL || langSnap == LANG_EN) && raw.length >= 2) {
                       suggestionJob = imeScope.launch {
-                          delay(45L)
-                          val google = withContext(Dispatchers.IO) { GoogleInputHelper.fetchSuggestions(raw, langSnap == LANG_BL, 5) }
+                          delay(35L)
+                          val google = withContext(Dispatchers.IO) { GoogleInputHelper.fetchSuggestions(raw, langSnap == LANG_BL, 8) }
                           if (google.isNotEmpty()) TypingMemoryManager.putCachedGoogle(cacheKey, google)
                           if (wordBuffer.toString() == raw && selectedLangIdx == langSnap && google.isNotEmpty()) {
                               val merged = if (langSnap == LANG_BL) BanglishConverter.getBanglaSuggestions(raw, personal, google, 6) else BanglishConverter.getEnglishSuggestions(raw, personal, google, 5)
@@ -3805,7 +3934,7 @@ jobs:
                   imeScope.launch {
                       val res = withContext(Dispatchers.IO) {
                           val sysPrompt = "You are a Wispr Flow-grade editorial writing assistant for $targetLang. Fix self-corrections, remove fillers, fix spelling/grammar/conjuncts, add exact punctuation (। / ۔ / .), and convert Banglish/mixed text seamlessly into natural $targetLang. Output ONLY the final polished text."
-                          ApiKeyManager.callGemini(this@MutarzimVoiceImeService, httpClient, sysPrompt, "Polish cleanly into $targetLang:\n$fullText", preferQuality = true, temperature = 0.15)
+                          ApiKeyManager.callGemini(this@MutarzimVoiceImeService, httpClient, sysPrompt, "Polish cleanly into $targetLang:\n$fullText", forceFastModel = true, temperature = 0.15, maxOutputTokens = 512, maxTotalAttempts = 3)
                       }
                       isPolishing = false; btnPolish?.alpha = 1f
                       if (!res.text.isNullOrBlank()) {
@@ -3830,7 +3959,7 @@ jobs:
                       val outFile = File(cacheDir, "mutarzim_voice.m4a"); if (outFile.exists()) outFile.delete(); audioFile = outFile
                       val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()
                       mr.setAudioSource(MediaRecorder.AudioSource.MIC); mr.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4); mr.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                      mr.setAudioSamplingRate(16000); mr.setAudioEncodingBitRate(64000); mr.setOutputFile(outFile.absolutePath); mr.prepare(); mr.start()
+                      mr.setAudioSamplingRate(16000); mr.setAudioEncodingBitRate(24000); mr.setOutputFile(outFile.absolutePath); mr.prepare(); mr.start()
                       mediaRecorder = mr; isRecording = true; updateMicButtonUI(dp)
                   } catch (_: Exception) { cleanupRecorder(); isRecording = false; updateMicButtonUI(dp); Toast.makeText(this, "Mic error", Toast.LENGTH_SHORT).show() }
               }
@@ -3847,7 +3976,7 @@ jobs:
                           if (b64 == null) ApiKeyManager.GeminiResult(null, "Audio read failed")
                           else {
                               val sysPrompt = "You are a Wispr Flow-level voice dictation engine converting spoken audio into spotless, naturally punctuated $targetLang. Handle self-corrections, strip fillers, and output ONLY the final ready-to-send text."
-                              ApiKeyManager.callGemini(this@MutarzimVoiceImeService, httpClient, sysPrompt, "Listen carefully and output polished $targetLang:", "audio/mp4", b64, preferQuality = false, temperature = 0.15)
+                              ApiKeyManager.callGemini(this@MutarzimVoiceImeService, httpClient, sysPrompt, "Listen carefully and output polished $targetLang:", "audio/mp4", b64, forceFastModel = true, temperature = 0.1, maxOutputTokens = 512, maxTotalAttempts = 3)
                           }
                       }
                       file.delete(); isProcessing = false; updateMicButtonUI(dp)
@@ -3984,7 +4113,46 @@ jobs:
                   if (getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE).getBoolean("lens_enabled", true)) reloadConfigAndShow()
               }
 
-              override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+              private var hiddenForBankApp = false
+
+              private fun isBankingOrPaymentPackage(pkg: String): Boolean {
+                  val p = pkg.lowercase()
+                  if (p.contains("aimutarzim") || p == "android" || p.contains("systemui") || p.contains("inputmethod") || p.contains("launcher")) return false
+                  val exactOrSub = listOf(
+                      "bkash", "nagad", "rocket", "upay", "cellfin", "astha", "nexuspay", "citytouch",
+                      "ebl", "bracbank", "dbbl", "islami", "ibbl", "sonali", "primebank", "mtb", "ucb",
+                      "abbank", "scb", "hsbc", "alrajhi", "stcpay", "urpay", "alahli", "snb", "riyadbank",
+                      "alinma", "paypal", "wise", "payoneer", "tap.payment", "trustmoney", "okwallet",
+                      "mcash", "surecash", "wallet", "banking", "bank.", ".bank", "mbank", "ipay", "bftn"
+                  )
+                  return exactOrSub.any { p.contains(it) }
+              }
+
+              fun enterBankSafeMode() {
+                  removeTapMenuOverlay(); removeDictionaryOverlay(); removeStudyPanel(); removeSelectionOverlay(); removeQuickChatOverlay()
+                  hideFloatingLens()
+                  Toast.makeText(this, "🏦 Bank Mode ON — Mutarzim paused for banking apps.", Toast.LENGTH_LONG).show()
+                  try { disableSelf() } catch (_: Exception) {}
+              }
+
+              override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+                  if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+                  val pkg = event.packageName?.toString() ?: return
+                  if (isBankingOrPaymentPackage(pkg)) {
+                      if (!hiddenForBankApp) {
+                          hiddenForBankApp = true
+                          removeTapMenuOverlay(); removeDictionaryOverlay(); removeStudyPanel(); removeSelectionOverlay(); removeQuickChatOverlay()
+                          floatingIconView?.visibility = View.GONE
+                      }
+                  } else if (hiddenForBankApp) {
+                      val p = pkg.lowercase()
+                      if (p != "android" && !p.contains("systemui") && !p.contains("inputmethod")) {
+                          hiddenForBankApp = false
+                          val enabled = getSharedPreferences("ai_mutarzim_prefs", Context.MODE_PRIVATE).getBoolean("lens_enabled", true)
+                          if (enabled) floatingIconView?.visibility = View.VISIBLE
+                      }
+                  }
+              }
               override fun onInterrupt() {}
 
               private fun speakSmart(text: String, playId: String = "default", onStateChanged: ((String?) -> Unit)? = null) {
@@ -4184,7 +4352,8 @@ jobs:
                       setOnClickListener { removeTapMenuOverlay(); onClick() }
                   }
                   container.addView(makeBtn("✂  Drag", "#4F46E5") { if (!isTranslating) showLiveHighlightOverlay() }.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (8 * dp).toInt() } })
-                  container.addView(makeBtn("📖  Dictionary", "#0EA5E9") { showDictionaryOverlay() }.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT) })
+                  container.addView(makeBtn("📖  Dictionary", "#0EA5E9") { showDictionaryOverlay() }.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (8 * dp).toInt() } })
+                  container.addView(makeBtn("🏦  Bank Mode", "#B45309") { enterBankSafeMode() }.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT) })
                   container.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) { removeTapMenuOverlay(); true } else false }
                   val params = WindowManager.LayoutParams((165 * dp).toInt(), WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH, PixelFormat.TRANSLUCENT).apply {
                       gravity = Gravity.TOP or Gravity.START
@@ -5204,7 +5373,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v29.0"
+          TAG="v30.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Mutarzim.apk --clobber
           else
